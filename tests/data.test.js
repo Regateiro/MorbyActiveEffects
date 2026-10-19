@@ -36,6 +36,20 @@ describe("toChatMessage formatting", () => {
         expect(msg).toContain("aided");
     });
 
+    it("includes damage and save ability for the dot effect", () => {
+        targetedTokens["t1"] = { name: "Goblin" };
+        const msg = EFFECTS.dot.toChatMessage("2d6", "dex");
+        expect(msg).toContain("2d6");
+        expect(msg).toContain("DEX");
+        expect(msg).toContain("data-effect-save='dex'");
+    });
+
+    it("defaults the dot save ability to CON when none provided", () => {
+        targetedTokens["t1"] = { name: "Goblin" };
+        const msg = EFFECTS.dot.toChatMessage("2d6");
+        expect(msg).toContain("CON");
+    });
+
     it("falls back to default value when none provided", () => {
         targetedTokens["t1"] = { name: "Wizard" };
         const msg = EFFECTS.aid.toChatMessage();

@@ -506,6 +506,13 @@ describe("handleTurnStartEffects", () => {
         expect(effectsAPI.removeEffectOnToken).toHaveBeenCalledWith(c.tokenId, "Lacerated");
     });
 
+    it("applies dot damage at turn start and flushes", async () => {
+        const { c, a } = setup({ dot: "2d6", dotsave: "dex" });
+        setRollTotal(9);
+        await handleTurnStartEffects(game.combat);
+        expect(a.applyDamage).toHaveBeenCalledWith(9);
+    });
+
     it("defers Regenerate when saves are pending", async () => {
         const ts = "123450003";
         vi.spyOn(Date, "now").mockReturnValue(Number(ts));
@@ -612,6 +619,27 @@ describe("handleTurnEndEffects", () => {
         expect(ChatMessage.create).toHaveBeenCalledWith(
             expect.objectContaining({
                 content: expect.stringContaining("WIS"),
+            }),
+        );
+    });
+
+    it("requests the configured save at turn end for the dot effect", async () => {
+        const { c } = setup({ dot: "2d6", dotsave: "dex" });
+        await handleTurnEndEffects(game.combat);
+        expect(ChatMessage.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                whisper: game.userId,
+                content: expect.stringContaining("DEX"),
+            }),
+        );
+    });
+
+    it("requests a CON save at turn end for the dot effect when dotsave is missing", async () => {
+        const { c } = setup({ dot: "2d6" });
+        await handleTurnEndEffects(game.combat);
+        expect(ChatMessage.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                content: expect.stringContaining("CON"),
             }),
         );
     });

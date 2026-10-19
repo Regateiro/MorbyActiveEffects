@@ -95,6 +95,22 @@ describe("handleDynamicChanges", () => {
         });
     });
 
+    describe("save-ability changes (flags.mae.dotsave)", () => {
+        it("uses the save value for the dotsave change, ignoring the damage value", async () => {
+            const info = effectInfo({ id: "dot", locked: false });
+            const change = changeObj({ key: "flags.mae.dotsave", value: "CON" });
+            const result = await handleDynamicChanges(info, mockToken(), change, "2d6", "dex");
+            expect(result.value).toBe("dex");
+        });
+
+        it("keeps the save default when no save value is provided", async () => {
+            const info = effectInfo({ id: "dot", locked: false });
+            const change = changeObj({ key: "flags.mae.dotsave", value: "CON" });
+            const result = await handleDynamicChanges(info, mockToken(), change, "2d6", undefined);
+            expect(result.value).toBe("CON");
+        });
+    });
+
     it("does not mutate the original change object", async () => {
         const info = effectInfo({ id: "reduce", locked: false });
         const token = mockToken({ document: { height: 3, width: 3 } });
@@ -165,6 +181,21 @@ describe("applyEffectToAllTargets", () => {
         await applyEffectToAllTargets("aid", "10");
 
         expect(token.actor.applyDamage).toHaveBeenCalledWith(-10);
+    });
+
+    it("applies the dot effect with damage and save changes", async () => {
+        const token = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 } };
+        targetedTokens["t1"] = token;
+
+        await applyEffectToAllTargets("dot", "2d6", "dex");
+
+        expect(effectsAPI.buildDefault).toHaveBeenCalledWith(null, "Damage Over Time", expect.any(String));
+        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledWith("t1", "Damage Over Time", expect.objectContaining({
+            changes: expect.arrayContaining([
+                expect.objectContaining({ key: "flags.mae.dot", value: "2d6" }),
+                expect.objectContaining({ key: "flags.mae.dotsave", value: "dex" }),
+            ]),
+        }));
     });
 
     it("processes multiple targeted tokens", async () => {

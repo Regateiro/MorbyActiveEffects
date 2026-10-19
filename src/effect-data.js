@@ -26,7 +26,7 @@ const _EFFECT_INFO = {
         ],
         locked: false,
         seconds: 60,
-        help: "Bonus to be applied by aid. Defaults to 5.",
+        help: ["Bonus to be applied by aid. Defaults to 5."],
         toChatMessage: function (value) { return _toChatMessage("aid", `aided with an extra ${value || "5"} current and maximum HP`, value); }
     },
     "acid": {
@@ -39,7 +39,7 @@ const _EFFECT_INFO = {
         ],
         locked: false,
         seconds: 60,
-        help: "Acid damage over time. Defaults to 0.",
+        help: ["Acid damage over time. Defaults to 0."],
         toChatMessage: function (value) { return _toChatMessage("acid", `suffered ${value || "0"} acid damage from acid exposure.`, value); }
     },
     "bane": {
@@ -98,7 +98,7 @@ const _EFFECT_INFO = {
         ],
         locked: false,
         seconds: 60,
-        help: "Fire damage over time. Defaults to 0.",
+        help: ["Fire damage over time. Defaults to 0."],
         toChatMessage: function (value) { return _toChatMessage("acid", `suffered ${value || "0"} fire damage from being on fire.`, value); }
     },
     "confusion": {
@@ -110,6 +110,26 @@ const _EFFECT_INFO = {
         locked: true,
         seconds: 60,
         toChatMessage: function () { return _toChatMessage("confusion", "confused, taking random actions each turn"); }
+    },
+    "dot": {
+        id: "dot",
+        name: "Damage Over Time",
+        icon: "icons/skills/wounds/injury-body-pain-gray.webp",
+        commands: "dot",
+        changes: [
+            {key: "flags.mae.dot", value: null, mode: EFFECT_MODE.ADD},
+            {key: "flags.mae.dotsave", value: "CON", mode: EFFECT_MODE.ADD}
+        ],
+        locked: false,
+        seconds: 60,
+        help: [
+            "Damage apply. Defaults to 0.",
+            "Ability saving throw to use. It's one of str, dex, con, int, wis, cha. Defaults to con save."
+        ],
+        toChatMessage: function (value, save) {
+            const ability = (save || "con").toUpperCase();
+            return _toChatMessage("dot", `suffering from ongoing damage, taking ${value || "0"} damage at the start of each turn (save ${ability} at the end of the turn to end it)`, value, save);
+        }
     },
     "divine-favor": {
         id: "divine-favor",
@@ -143,7 +163,7 @@ const _EFFECT_INFO = {
         changes: [{key: "flags.mae.estrike", value: "1d6", mode: EFFECT_MODE.ADD}],
         locked: false,
         seconds: 60,
-        help: "Damage to apply at the start of turn. Defaults to 1d6.",
+        help: ["Damage to apply at the start of turn. Defaults to 1d6."],
         toChatMessage: function (value) { return _toChatMessage("ensnaring-strike", `being pierced by thorns and taking ${value || "1d6"} piercing damage every turn`, value); }
     },
     "gash": {
@@ -154,7 +174,7 @@ const _EFFECT_INFO = {
         changes: [{key: "flags.mae.gashed", value: "0", mode: EFFECT_MODE.ADD}],
         locked: false,
         seconds: 60,
-        help: "Damage to apply at the start of turn. Defaults to 0.",
+        help: ["Damage to apply at the start of turn. Defaults to 0."],
         toChatMessage: function (value) { return _toChatMessage("gashed", `gashed, bleeding for ${value || "0"} damage every turn`, value); }
     },
     "gift-of-alacrity": {
@@ -198,7 +218,7 @@ const _EFFECT_INFO = {
         changes: [{key: "flags.mae.heroismTempHP", value: "0", mode: EFFECT_MODE.ADD}],
         locked: false,
         seconds: 60,
-        help: "Temporary HP to apply at the start of turn. Defaults to 0.",
+        help: ["Temporary HP to apply at the start of turn. Defaults to 0."],
         toChatMessage: function (value) { return _toChatMessage("heroism", `imbued with bravery, receiving ${value || "0"} temporary HP every turn`, value); }
     },
     "id-insinuation": {
@@ -229,7 +249,7 @@ const _EFFECT_INFO = {
         changes: [{key: "flags.mae.initBonus", value: "1d8", mode: EFFECT_MODE.ADD}],
         locked: false,
         seconds: 60*60*8,
-        help: "Bonus to be applied to initiative. Defaults to 1d8.",
+        help: ["Bonus to be applied to initiative. Defaults to 1d8."],
         toChatMessage: function (value) { return _toChatMessage("initiative-bonus", `more alert, granting a ${value || "1d8"} bonus to initiative`, value); }
     },
     "killing-winds": {
@@ -250,7 +270,7 @@ const _EFFECT_INFO = {
         changes: [{key: "flags.mae.lacerated", value: "0", mode: EFFECT_MODE.ADD}],
         locked: false,
         seconds: 60,
-        help: "Damage to apply at the start of turn. Defaults to 0.",
+        help: ["Damage to apply at the start of turn. Defaults to 0."],
         toChatMessage: function (value) { return _toChatMessage("lacerated", `lacerated, bleeding for ${value || "0"} damage every turn`, value); }
     },
     "melfs-acid-arrow": {
@@ -261,7 +281,7 @@ const _EFFECT_INFO = {
         changes: [{key: "flags.mae.acidarrow", value: "2d4", mode: EFFECT_MODE.ADD}],
         locked: false,
         seconds: 60,
-        help: "Damage to apply at the end of turn. Defaults to 2d4.",
+        help: ["Damage to apply at the end of turn. Defaults to 2d4."],
         toChatMessage: function (value) { return _toChatMessage("melfs-acid-arrow", `suffering from acid burns and taking ${value || "2d4"} damage next turn`, value); }
     },
     "phantasmal-killer": {
@@ -272,7 +292,7 @@ const _EFFECT_INFO = {
         changes: [{key: "flags.mae.pkiller", value: "6d10", mode: EFFECT_MODE.ADD}],
         locked: false,
         seconds: 60,
-        help: "Damage to apply at the end of turn. Defaults to 6d10.",
+        help: ["Damage to apply at the end of turn. Defaults to 6d10."],
         toChatMessage: function (value) { return _toChatMessage("phantasmal-killer", `facing their deepest fears, taking ${value || "6d10"} psychic damage on a failed WIS save each turn`, value); }
     },
     "reduce": {
@@ -311,7 +331,7 @@ const _EFFECT_INFO = {
         ],
         locked: false,
         seconds: 3600,
-        help: "Health to be regenerated. Defaults to 10.",
+        help: ["Health to be regenerated. Defaults to 10."],
         toChatMessage: function (value) { return _toChatMessage("regenerate", `regenerating ${value || "10"} HP every turn`, value); }
     },
     "searing-smite": {
@@ -346,7 +366,7 @@ const _EFFECT_INFO = {
         changes: [{key: "flags.mae.causticbrew", value: "2d4", mode: EFFECT_MODE.ADD}],
         locked: false,
         seconds: 60,
-        help: "Damage to apply at the start of turn. Defaults to 2d4.",
+        help: ["Damage to apply at the start of turn. Defaults to 2d4."],
         toChatMessage: function (value) { return _toChatMessage("tashas-caustic-brew", `suffering from acid burns, taking ${value || "2d4"} acid damage every turn`, value); }
     },
     "vitriolic-sphere": {
@@ -357,7 +377,7 @@ const _EFFECT_INFO = {
         changes: [{key: "flags.mae.vsphere", value: "5d4", mode: EFFECT_MODE.ADD}],
         locked: false,
         seconds: 60,
-        help: "Damage to apply at the end of turn. Defaults to 5d4.",
+        help: ["Damage to apply at the end of turn. Defaults to 5d4."],
         toChatMessage: function (value) { return _toChatMessage("vitriolic-sphere", `suffering from acid burns and taking ${value || "5d4"} acid damage next turn`, value); }
     },
     "voracious-poison": {
@@ -399,9 +419,10 @@ for (const info of Object.values(_EFFECT_INFO)) {
  * @param {string} effectId The effect ID key (used in the button's data attribute)
  * @param {string} text Human-readable description of what the effect does
  * @param {string} [userValue] The user-supplied value for the effect (may be empty)
+ * @param {string} [userSave] The user-supplied save ability for effects that require one (may be empty)
  * @returns {string} HTML string for the chat message
  */
-function _toChatMessage(effectId, text, userValue) {
+function _toChatMessage(effectId, text, userValue, userSave) {
     let targets = Object.values(targetedTokens).map(t => t.name).join(", ");
     let targetVerb = "is";
     // Convert the last comma to "and" for natural language (e.g. "Foo, Bar and Baz")
@@ -413,6 +434,6 @@ function _toChatMessage(effectId, text, userValue) {
     const value = userValue || "";
     // HTML-escape interpolated values to prevent XSS via chat command injection
     const esc = (s) => String(s).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
-    const button = `<button class='mae-apply-effect' data-effect-id='${esc(effectId)}' data-effect-value='${esc(value)}'><i class="fas fa-hand-holding-magic"></i>Apply Effect</button>`;
+    const button = `<button class='mae-apply-effect' data-effect-id='${esc(effectId)}' data-effect-value='${esc(value)}' data-effect-save='${esc(userSave || "")}'><i class="fas fa-hand-holding-magic"></i>Apply Effect</button>`;
     return `${targets} ${targetVerb} now ${text}. ${button}`;
 };

@@ -1,6 +1,9 @@
 import { EFFECTS } from "./effect-data.js";
 import { targetedTokens, effectsAPI } from "./morby-active-effects.js";
 
+/** Valid saving throw abilities, as accepted by the /mae dot command */
+const SAVE_ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
+
 /**
  * Register the /mae chat command with Foundry's chat-commands library.
  * @param {*} commands The commands API from the chat-commands module
@@ -30,11 +33,15 @@ async function handleCommand(_chat, parameters, _messageData) {
     if (!effectsAPI) return {};
     parameters = parameters.toLowerCase().split(" ");
 
-    // Apply effect: /mae <alias> [value]
+    // Apply effect: /mae <alias> [value] [save]
     if (Object.keys(targetedTokens).length > 0 && parameters[0] in EFFECTS) {
         const effectInfo = EFFECTS[parameters[0]];
-        const effectMsg = effectInfo.toChatMessage(parameters[1]);
-        await applyEffectToAllTargets(parameters[0], parameters[1]);
+        // Effects with a dotsave change take an extra save ability parameter
+        const save = effectInfo.changes.some(c => c.key === "flags.mae.dotsave")
+            ? (SAVE_ABILITIES.includes(parameters[2]) ? parameters[2] : "con")
+            : undefined;
+        const effectMsg = effectInfo.toChatMessage(parameters[1], save);
+        await applyEffectToAllTargets(parameters[0], parameters[1], save);
         if (effectMsg) {
             await ChatMessage.create({content: effectMsg});
         };
@@ -56,8 +63,9 @@ async function handleCommand(_chat, parameters, _messageData) {
  * Removes any existing effect with the same name first, then builds and adds the new one.
  * @param {string} effectId The alias key in EFFECTS (e.g. "bb", "aid")
  * @param {string} [value] User-supplied override value for unlocked effects
+ * @param {string} [save] User-supplied save ability for effects that require one
  */
-export async function applyEffectToAllTargets(effectId, value) {
+export async function applyEffectToAllTargets(effectId, value, save) {
     if (!effectsAPI) return;
     const effectInfo = EFFECTS[effectId];
     if (!effectInfo) return;
@@ -74,7 +82,7 @@ export async function applyEffectToAllTargets(effectId, value) {
         // Apply each change, potentially modified by handleDynamicChanges
         for (const change of effectInfo.changes) {
             effect.changes.push(
-                await handleDynamicChanges(effectInfo, token, change, value)
+                await handleDynamicChanges(effectInfo, token, change, value, save)
             );
         };
         await effectsAPI.addEffectOnToken(token.id, effectInfo.name, effect);
@@ -92,13 +100,17 @@ export async function applyEffectToAllTargets(effectId, value) {
  * @param {Token} token The targeted token (for sizing calculations)
  * @param {Object} change The raw change object from the effect definition
  * @param {string} [value] User-supplied override value
+ * @param {string} [save] User-supplied save ability (applied to the flags.mae.dotsave change)
  * @returns {Object} The modified change object with updated value
  */
 /** @visibleForTesting */
-export async function handleDynamicChanges(effectInfo, token, change, value) {
+export async function handleDynamicChanges(effectInfo, token, change, value, save) {
     change = Object.assign({}, change);
+    // The save ability is stored in its own flag rather than the user value
+    if (change.key === "flags.mae.dotsave") {
+        change.value = save || change.value;
     // Unlocked effects accept the user-supplied value; locked effects keep their default
-    if (!effectInfo.locked) {
+    } else if (!effectInfo.locked) {
         change.value = value || change.value;
     };
 
@@ -162,7 +174,7 @@ function handleAutoComplete(menu, alias, parameters) {
             entries.push(game.chatCommands.createInfoElement("clear - remove effect from token"));
         }
     // Second parameter: depends on the first
-    } else if (parameters.length === 2) {
+    } else if (parameters.length >= 2) {
         switch (parameters[0]) {
             case "clear":
                 // /mae clear <alias> — suggest matching aliases
@@ -175,8 +187,8 @@ function handleAutoComplete(menu, alias, parameters) {
                 break;
             default:
                 // /mae <alias> — show the effect's help text if available
-                if (parameters[0] in EFFECTS && EFFECTS[parameters[0]].help) {
-                    entries.push(game.chatCommands.createInfoElement(EFFECTS[parameters[0]].help));
+                if (parameters[0] in EFFECTS && EFFECTS[parameters[0]].help[parameters.length - 2]) {
+                    entries.push(game.chatCommands.createInfoElement(EFFECTS[parameters[0]].help[parameters.length - 2]));
                 }
                 break;
         }

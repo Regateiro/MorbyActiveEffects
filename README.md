@@ -18,6 +18,7 @@ The list of supported effects/conditions is shown in the table below.
 | Burning              | +X fire damage at the start of turn             | Yes (0)                | /mae burning \<X\>             | burn              |
 | Confusion            | Random actions each turn                        | No                     | /mae confusion                 |                   |
 | Divine Favor         | +1d4 to weapon damage                           | No                     | /mae divine-favor              | df                |
+| Damage Over Time     | +X damage at the start of turn on failed save    | Yes (\<damage\>)        | /mae dot \<X\> \<save\>         |                   |
 | Blood Boil           | +7d6 damage at the end of turn on failed save   | No                     | /mae blood-boil                | bb                |
 | Enlarge              | +1d4 to weapon damage + token size              | No                     | /mae enlarge                   |                   |
 | Ensnaring Strike     | +X damage at the start of turn                  | Yes (1d6)              | /mae ensnaring-strike \<X\>    | es                |
@@ -45,6 +46,12 @@ The list of supported effects/conditions is shown in the table below.
 To use one of the effects in the table, just target the tokens that you wish to apply the effect to and write the command in chat as shown. If the command includes an  `<X>`, replace it with the value you wish the effect to use. For example, if you wish to apply an Heroism effect that gives 4 temporary HP each turn, you need to target the tokens and write `/mae heroism 4` into the chat. If the `<X>` value is not provided, the default value will be used instead.
 
 For effects with large names, such as Id Insinuation, you may use an alias instead of the name, i.e. `/mae ii <X>`.
+
+### Generic Damage Over Time
+
+The `dot` effect is a generic damage-over-time. It takes two parameters: the damage formula and the save ability (one of `str`, `dex`, `con`, `int`, `wis`, `cha`). If the save ability is omitted it defaults to `con`. The damage is rolled and applied at the **start of the affected creature's turn**, then a **save is requested at the end of that same turn**; a successful save ends the effect. Until then it keeps triggering every turn.
+
+For example, to deal `2d6` damage at the start of each turn with a Dexterity save at the end of the turn to end it, target the tokens and write `/mae dot 2d6 dex` into the chat. If you wish to override the default `con` save, write the desired ability as the second parameter, e.g. `/mae dot 1d8 wis`.
 
 ### Token Ownership and Applying Effects
 
