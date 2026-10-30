@@ -68,7 +68,7 @@ Hooks.on("updateCombat") — GM only
        ├── Guard: combat.previous null? (round 1) → return
        ├── Init per-combatant accumulator: damageByCombatant[combatant._id] = 0
        ├── TURN_END_EFFECTS registry (in order):
-       │   ├── Id Insinuation → applyDamage
+       │   ├── Id Insinuation → requestSave(WIS, 2d6 psychic, removeOnSave=true)
        │   ├── Melf's Acid Arrow → applyDamage + removeEffect
        │   ├── Vitriolic Sphere → applyDamage + removeEffect
        │   ├── Lacerated → requestSave(CON, removeOnSave=true)

@@ -26,7 +26,7 @@ The list of supported effects/conditions is shown in the table below.
 | Greater Malison      | -1d8 to saving throws                           | No                     | /mae greater-malison           | gm                |
 | Guidance             | +1d4 to skill checks                            | No                     | /mae guidance                  |                   |
 | Heroism              | X temp HP at the start of turn                  | Yes (0)                | /mae heroism \<X\>             |                   |
-| Id Insinuation       | +1d12 damage at the end of turn                 | No                     | /mae id-insinuation            | ii                |
+| Id Insinuation       | +2d6 damage at the end of turn                 | No                     | /mae id-insinuation            | ii                |
 | Immolation           | +6d6 damage at the end of turn on failed save   | No                     | /mae immolation                | im                |
 | Initiative Bonus     | +X to the next initiative roll                  | Yes (1d8)              | /mae initiative-bonus \<X\>    | init-bonus, ib    |
 | Killing Winds        | +4d12 damage at the end of turn on failed save  | No                     | /mae killing-winds             | kw                |

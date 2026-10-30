@@ -66,7 +66,7 @@ const TURN_START_EFFECTS = [
  * (no save-deferred triggers originate from end-of-turn effects).
  */
 const TURN_END_EFFECTS = [
-    { flag: "idinsinuation", handler: async (c, _a, v) => { await applyDamage(c._id, v, "Id Insinuation", false, false, "psychic"); } },
+    { flag: "idinsinuation", handler: async (c, _a, v) => { await requestSave(c._id, "WIS", "Id Insinuation", { formula: v, damageType: "psychic" }); } },
     { flag: "acidarrow", handler: async (c, _a, v) => { await applyDamage(c._id, v, "Melf's Acid Arrow", false, false, "acid"); await effectsAPI.removeEffectOnToken(c.tokenId, "Melf's Acid Arrow"); } },
     { flag: "vsphere", handler: async (c, _a, v) => { await applyDamage(c._id, v, "Vitriolic Sphere", false, false, "acid"); await effectsAPI.removeEffectOnToken(c.tokenId, "Vitriolic Sphere"); } },
     { flag: "lacerated", handler: async (c) => { await requestSave(c._id, "CON", "Lacerated", {}); } },

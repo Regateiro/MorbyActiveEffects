@@ -513,6 +513,14 @@ describe("handleTurnStartEffects", () => {
         expect(a.applyDamage).toHaveBeenCalledWith(9);
     });
 
+    it("does not apply Id Insinuation damage or request a save at turn start", async () => {
+        const { a } = setup({ idinsinuation: "2d6" });
+        setRollTotal(7);
+        await handleTurnStartEffects(game.combat);
+        expect(a.applyDamage).not.toHaveBeenCalled();
+        expect(ChatMessage.create).not.toHaveBeenCalled();
+    });
+
     it("defers Regenerate when saves are pending", async () => {
         const ts = "123450003";
         vi.spyOn(Date, "now").mockReturnValue(Number(ts));
@@ -557,11 +565,17 @@ describe("handleTurnEndEffects", () => {
         await expect(handleTurnEndEffects(game.combat)).resolves.toBeUndefined();
     });
 
-    it("applies Id Insinuation damage and flushes", async () => {
-        const { c, a } = setup({ idinsinuation: "1d12" });
+    it("requests WIS save for Id Insinuation", async () => {
+        const { c, a } = setup({ idinsinuation: "2d6" });
         setRollTotal(8);
         await handleTurnEndEffects(game.combat);
-        expect(a.applyDamage).toHaveBeenCalledWith(8);
+        expect(ChatMessage.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                whisper: game.userId,
+                content: expect.stringContaining("WIS save against Id Insinuation"),
+            }),
+        );
+        expect(a.applyDamage).not.toHaveBeenCalled();
     });
 
     it("applies Melf's Acid Arrow damage, removes effect, and flushes", async () => {

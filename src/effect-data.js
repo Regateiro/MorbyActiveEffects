@@ -226,10 +226,10 @@ const _EFFECT_INFO = {
         name: "Id Insinuation",
         icon: "icons/magic/control/hypnosis-mesmerism-pendulum.webp",
         commands: "id-insinuation | ii",
-        changes: [{key: "flags.mae.idinsinuation", value: "1d12", mode: EFFECT_MODE.ADD}],
+        changes: [{key: "flags.mae.idinsinuation", value: "2d6", mode: EFFECT_MODE.ADD}],
         locked: true,
         seconds: 60,
-        toChatMessage: function () { return _toChatMessage("id-insinuation", "suffering from conflicting desires, taking 1d12 psychic damage every turn"); }
+        toChatMessage: function () { return _toChatMessage("id-insinuation", "suffering from conflicting desires, taking 2d6 psychic damage at the end of its turn on a failed WIS save"); }
     },
     "immolation": {
         id: "immolation",
