@@ -1,7 +1,7 @@
 {
     "id": "morby-active-effects",
     "title": "Morby Active Effects",
-    "description": "This module provides a collection of convient active effects to automate some simple effects.",
+    "description": "This module provides a collection of convenient active effects to automate some simple effects.",
     "authors": [
         {
             "name": "regateiro",
@@ -10,7 +10,7 @@
         }
     ],
     "url": "https://github.com/Regateiro/MorbyActiveEffects/tree/master",
-    "version": "0.5.9",
+    "version": "0.5.10",
     "compatibility": {
         "minimum": "10.291",
         "verified": "10"

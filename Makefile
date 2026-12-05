@@ -1,15 +1,20 @@
 INSTALL_PATH=~/.local/share/FoundryVTT/Data/modules/morby-active-effects
 
-.PHONY: compress install lint test test-watch
+.PHONY: compress install lint test test-watch coverage check
 
 lint:
-	npx --yes eslint@8 src/ --config .eslintrc.json
+	npx eslint src/ --config .eslintrc.json
 
 test:
 	npx vitest run
 
 test-watch:
 	npx vitest
+
+coverage:
+	npx vitest run --coverage
+
+check: lint test
 
 compress:
 	cd src/ && zip -r module.zip * && mv module.zip ../

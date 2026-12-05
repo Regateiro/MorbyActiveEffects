@@ -79,6 +79,13 @@ globalThis.game = Object.defineProperties(freshGame(), {
     userId: { get() { return this.user._id; }, configurable: true },
 });
 
+/** Foundry UI notification stub */
+globalThis.ui = {
+    notifications: {
+        warn: vi.fn(),
+    },
+};
+
 /** Mock Roll — evaluates to a fixed total unless overridden via mockRollTotal */
 let mockRollTotal = 10;
 let mockRollShouldThrow = false;

@@ -1,4 +1,5 @@
 import { targetedTokens } from "./morby-active-effects.js";
+import { escapeHtml } from "./utils.js";
 
 /** ActiveEffect change modes as defined by Foundry VTT */
 const EFFECT_MODE = {
@@ -99,7 +100,7 @@ const _EFFECT_INFO = {
         locked: false,
         seconds: 60,
         help: ["Fire damage over time. Defaults to 0."],
-        toChatMessage: function (value) { return _toChatMessage("acid", `suffered ${value || "0"} fire damage from being on fire.`, value); }
+        toChatMessage: function (value) { return _toChatMessage("burning", `suffered ${value || "0"} fire damage from being on fire.`, value); }
     },
     "confusion": {
         id: "confusion",
@@ -117,7 +118,7 @@ const _EFFECT_INFO = {
         icon: "icons/skills/wounds/injury-body-pain-gray.webp",
         commands: "dot",
         changes: [
-            {key: "flags.mae.dot", value: null, mode: EFFECT_MODE.ADD},
+            {key: "flags.mae.dot", value: "0", mode: EFFECT_MODE.ADD},
             {key: "flags.mae.dotsave", value: "CON", mode: EFFECT_MODE.ADD}
         ],
         locked: false,
@@ -319,7 +320,7 @@ const _EFFECT_INFO = {
         ],
         locked: true,
         seconds: 60,
-        toChatMessage: function () { return _toChatMessage("reality-break", "in turmoil and madness, sufferin 6d12, 8d12, or 10d12 damage every turn"); }
+        toChatMessage: function () { return _toChatMessage("reality-break", "in turmoil and madness, suffering 6d12, 8d12, or 10d12 damage every turn"); }
     },
     "regenerate": {
         id: "regenerate",
@@ -423,7 +424,8 @@ for (const info of Object.values(_EFFECT_INFO)) {
  * @returns {string} HTML string for the chat message
  */
 function _toChatMessage(effectId, text, userValue, userSave) {
-    let targets = Object.values(targetedTokens).map(t => t.name).join(", ");
+    // Token names are user-controlled, so escape each name before joining.
+    let targets = Object.values(targetedTokens).map(t => escapeHtml(t.name)).join(", ");
     let targetVerb = "is";
     // Convert the last comma to "and" for natural language (e.g. "Foo, Bar and Baz")
     if(Object.values(targetedTokens).length > 1) {
@@ -432,8 +434,8 @@ function _toChatMessage(effectId, text, userValue, userSave) {
         targetVerb = "are";
     };
     const value = userValue || "";
-    // HTML-escape interpolated values to prevent XSS via chat command injection
-    const esc = (s) => String(s).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
-    const button = `<button class='mae-apply-effect' data-effect-id='${esc(effectId)}' data-effect-value='${esc(value)}' data-effect-save='${esc(userSave || "")}'><i class="fas fa-hand-holding-magic"></i>Apply Effect</button>`;
-    return `${targets} ${targetVerb} now ${text}. ${button}`;
+    // The description embeds user-supplied values, so escape it as a whole.
+    const description = escapeHtml(text);
+    const button = `<button class='mae-apply-effect' data-effect-id='${escapeHtml(effectId)}' data-effect-value='${escapeHtml(value)}' data-effect-save='${escapeHtml(userSave || "")}'><i class="fas fa-hand-holding-magic"></i>Apply Effect</button>`;
+    return `${targets} ${targetVerb} now ${description}. ${button}`;
 };

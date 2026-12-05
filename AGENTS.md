@@ -6,6 +6,9 @@ FoundryVTT module (D&D 5e) that automates active effects via chat commands.
 
 ```bash
 make lint          # Run eslint on src/ (warnings expected, see .eslintrc.json)
+npm test           # Run the Vitest suite
+make coverage      # Run Vitest with coverage
+make check         # lint + tests
 make compress      # Build module.zip from src/
 make install      # Install to ~/.local/share/FoundryVTT/Data/modules/
 ```
@@ -190,4 +193,4 @@ resetCombatState() — exported from effects.js
 - All handlers guard on null combatant/actor before accessing properties
 - `effectsAPI` readiness guards in all entry points (updateCombat, handleCommand, applyEffectToAllTargets)
 - Input validation: stale button effectId → no-op via `if (!effectInfo) return`
-- XSS prevention: `esc()` helper escapes `'` and `"` in all HTML attribute interpolations
+- XSS prevention: `escapeHtml()` from `utils.js` escapes `& < > " '` in chat descriptions, flavors, and HTML attributes

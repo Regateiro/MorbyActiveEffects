@@ -7,6 +7,7 @@ import {
     handleResolvedSaveRequest,
     handleTurnStartEffects,
     handleTurnEndEffects,
+    isTurnChange,
     resetCombatState,
 } from "../src/effects.js";
 import { mockCombatant, mockActor, setCombatCombatant, setActorForToken } from "./helpers.js";
@@ -22,19 +23,6 @@ describe("applyDamage", () => {
         setActorForToken(c.tokenId, a);
         return { c, a };
     }
-
-    it("accumulates damage when direct=false (turn processing)", async () => {
-        const { c, a } = setup();
-        setRollTotal(15);
-        // Reset the internal accumulator by calling resetCombatState first
-        resetCombatState();
-        await applyDamage(c._id, "3d6", "Test", false, false);
-        // The internal damageByCombatant[c._id] should be 15
-        // We verify by calling handleTurnStartEffects which flushes it
-        // But since we can't easily access damageByCombatant, we verify
-        // via the actor.applyDamage call that happens during the flush.
-        // Instead, test direct mode:
-    });
 
     it("applies damage directly when direct=true (save-click)", async () => {
         const { c, a } = setup();
@@ -86,11 +74,59 @@ describe("applyDamage", () => {
         expect(a.applyDamage).not.toHaveBeenCalled();
     });
 
-    it("throws when actor is not found in direct mode (no guard)", async () => {
+    it("returns early when actor is not found (no throw)", async () => {
         const c = mockCombatant();
         setCombatCombatant(c, "current");
         setRollTotal(10);
-        await expect(applyDamage(c._id, "2d6", "Test", false, true)).rejects.toThrow(TypeError);
+        await expect(applyDamage(c._id, "2d6", "Test", false, true)).resolves.toBeUndefined();
+    });
+});
+
+/* ---------- damage type traits ---------- */
+
+describe("applyDamage damage-type traits", () => {
+    function setup(traits) {
+        const c = mockCombatant();
+        const a = mockActor({ id: c.actorId });
+        a.system.traits = traits;
+        setCombatCombatant(c, "current");
+        setActorForToken(c.tokenId, a);
+        return { c, a };
+    }
+
+    it("deals no damage when the actor is immune", async () => {
+        const { c, a } = setup({ di: { value: ["fire"] }, dr: { value: [] }, dv: { value: [] } });
+        setRollTotal(21);
+        await applyDamage(c._id, "6d6", "Immolation", false, true, "fire");
+        expect(a.applyDamage).toHaveBeenCalledWith(0);
+    });
+
+    it("halves damage when the actor is resistant", async () => {
+        const { c, a } = setup({ di: { value: [] }, dr: { value: ["acid"] }, dv: { value: [] } });
+        setRollTotal(21);
+        await applyDamage(c._id, "6d6", "Acid", false, true, "acid");
+        expect(a.applyDamage).toHaveBeenCalledWith(10);
+    });
+
+    it("doubles damage when the actor is vulnerable", async () => {
+        const { c, a } = setup({ di: { value: [] }, dr: { value: [] }, dv: { value: ["psychic"] } });
+        setRollTotal(7);
+        await applyDamage(c._id, "2d6", "Psychic", false, true, "psychic");
+        expect(a.applyDamage).toHaveBeenCalledWith(14);
+    });
+
+    it("deals normal damage when the actor is both resistant and vulnerable", async () => {
+        const { c, a } = setup({ di: { value: [] }, dr: { value: ["cold"] }, dv: { value: ["cold"] } });
+        setRollTotal(9);
+        await applyDamage(c._id, "2d8", "Cold", false, true, "cold");
+        expect(a.applyDamage).toHaveBeenCalledWith(9);
+    });
+
+    it("deals normal damage when no damage type is provided", async () => {
+        const { c, a } = setup({ di: { value: ["fire"] }, dr: { value: [] }, dv: { value: [] } });
+        setRollTotal(11);
+        await applyDamage(c._id, "2d10", "Unknown", false, true);
+        expect(a.applyDamage).toHaveBeenCalledWith(11);
     });
 });
 
@@ -656,5 +692,41 @@ describe("handleTurnEndEffects", () => {
                 content: expect.stringContaining("CON"),
             }),
         );
+    });
+
+    it("escapes HTML in the save request message", async () => {
+        const c = mockCombatant({ name: "<b>Evil</b>" });
+        const a = mockActor({ id: c.actorId });
+        a.flags = { mae: { idinsinuation: "2d6" } };
+        setCombatCombatant(c, "previous");
+        setActorForToken(c.tokenId, a);
+
+        await handleTurnEndEffects(game.combat);
+
+        const content = ChatMessage.create.mock.calls[0][0].content;
+        expect(content).toContain("&lt;b&gt;Evil&lt;/b&gt;");
+        expect(content).not.toContain("<b>Evil");
+    });
+});
+
+/* ---------- isTurnChange ---------- */
+
+describe("isTurnChange", () => {
+    it("returns true when the turn advances", () => {
+        expect(isTurnChange({ turn: 1 })).toBe(true);
+    });
+
+    it("returns true when the round advances", () => {
+        expect(isTurnChange({ round: 2, turn: 0 })).toBe(true);
+    });
+
+    it("returns false for unrelated combat updates", () => {
+        expect(isTurnChange({ combatants: [] })).toBe(false);
+        expect(isTurnChange({})).toBe(false);
+    });
+
+    it("returns false when the update payload is missing", () => {
+        expect(isTurnChange(null)).toBe(false);
+        expect(isTurnChange(undefined)).toBe(false);
     });
 });

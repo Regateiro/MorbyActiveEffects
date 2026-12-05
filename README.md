@@ -71,6 +71,28 @@ In short, to target a token you just need to hold the `alt` key while clicking o
 
 Look into the Smart Target configuration options if you'd rather use sticky targeting (you just need to press `alt` to target multiple tokens but you need to click on the tokens again to untarget them), or to change other settings.
 
+## Development
+
+The module source lives in `src/`. Install the dev dependencies and run the checks with:
+
+```bash
+npm ci               # install dev dependencies (Vitest, ESLint, coverage)
+npm test             # run the Vitest suite
+npm run lint         # lint src/
+npm run test:coverage
+make check           # lint + tests
+```
+
+To build and install the module locally:
+
+```bash
+make compress        # create module.zip from src/
+make install         # install into ~/.local/share/FoundryVTT/Data/modules/
+```
+
+See [`docs/CODE_REVIEW.md`](docs/CODE_REVIEW.md) for the latest review notes and
+[`CHANGELOG.md`](CHANGELOG.md) for release history.
+
 ## Future Module Features
 
 A GUI to apply the effects on targeted tokens is being considered so that players are not required to use the chat commands.

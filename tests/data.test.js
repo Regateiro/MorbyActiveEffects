@@ -62,6 +62,29 @@ describe("toChatMessage formatting", () => {
         expect(msg).toContain("&#39;");
         expect(msg).toContain("data-effect-value");
     });
+
+    it("escapes HTML in token names", () => {
+        targetedTokens["t1"] = { name: "<img src=x onerror=alert(1)>" };
+        const msg = EFFECTS.bless.toChatMessage();
+        expect(msg).not.toContain("<img");
+        expect(msg).toContain("&lt;img");
+    });
+
+    it("escapes HTML in user-supplied values", () => {
+        targetedTokens["t1"] = { name: "Goblin" };
+        const msg = EFFECTS.aid.toChatMessage("<script>alert(1)</script>");
+        expect(msg).not.toContain("<script>");
+        expect(msg).toContain("&lt;script&gt;");
+    });
+
+    it("every effect's apply button references its own effect id", () => {
+        targetedTokens["t1"] = { name: "Goblin" };
+        for (const key of Object.keys(EFFECTS)) {
+            const info = EFFECTS[key];
+            const msg = info.toChatMessage();
+            expect(msg).toContain(`data-effect-id='${info.id}'`);
+        }
+    });
 });
 
 describe("EFFECTS auto-generation", () => {

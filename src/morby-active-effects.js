@@ -1,5 +1,5 @@
-import { applyEffectToAllTargets, cm_register } from "./chat-commands.js";
-import { applyDamage, getCombatant, handleResolvedSaveRequest, handleTurnEndEffects, handleTurnStartEffects, resetCombatState } from "./effects.js";
+import { applyEffectFromButton, cm_register } from "./chat-commands.js";
+import { applyDamage, getCombatant, handleResolvedSaveRequest, handleTurnEndEffects, handleTurnStartEffects, isTurnChange, resetCombatState } from "./effects.js";
 
 /** Active-effect-manager-lib API, set once on ready */
 export let effectsAPI = null;
@@ -23,7 +23,7 @@ Hooks.once("ready", () => {
     const ns = '.mae';
     $(document).off(ns)
         .on(`click${ns}`, '.mae-apply-effect', async function () {
-            await applyEffectToAllTargets($(this).data('effect-id'), $(this).data('effect-value'));
+            await applyEffectFromButton($(this));
         })
         .on(`click${ns}`, '.mae-save-roll', async function () {
             const { actor } = getCombatant($(this).data('combatant-id'));
@@ -52,8 +52,9 @@ Hooks.once("ready", () => {
             };
             // Decrement pending save counter and fire deferred triggers if all resolved
             await handleResolvedSaveRequest(timestamp);
-            // Clean up the chat message
-            await game.messages.get($(this).closest(".chat-message").data('message-id'), false).delete();
+            // Clean up the chat message (it may already have been removed by another client)
+            const message = game.messages.get($(this).closest(".chat-message").data('message-id'), false);
+            await message?.delete();
         })
         .on(`click${ns}`, '.mae-save-failure', async function () {
             const { combatant } = getCombatant($(this).data('combatant-id'));
@@ -66,7 +67,8 @@ Hooks.once("ready", () => {
             // Apply full damage on a failed save (direct = true, bypasses the per-combatant accumulator)
             await applyDamage(combatant.id, formula, effectName, false, true, damageType);
             await handleResolvedSaveRequest(timestamp);
-            await game.messages.get($(this).closest(".chat-message").data('message-id'), false).delete();
+            const message = game.messages.get($(this).closest(".chat-message").data('message-id'), false);
+            await message?.delete();
         });
 });
 
@@ -87,11 +89,14 @@ Hooks.on("dnd5e.preRollInitiative", (actor, roll) => {
  * Process turn-end effects (previous combatant), then turn-start (current combatant).
  * Both accumulate damage in a per-combatant map that is flushed at the end of each phase.
  */
-Hooks.on("updateCombat", (combat, _turn, _diff, _userId) => {
+Hooks.on("updateCombat", (combat, changed) => {
     if(!game.user.isGM || !effectsAPI) return;
-    handleTurnEndEffects(combat).then(() => {
-        handleTurnStartEffects(combat);
-    });
+    // Combat documents also update when combatants change (initiative, defeated,
+    // etc.). Only process effects when the turn or round actually advances.
+    if (!isTurnChange(changed)) return;
+    handleTurnEndEffects(combat)
+        .then(() => handleTurnStartEffects(combat))
+        .catch((err) => console.error("Morby Active Effects | failed to process turn effects", err));
 });
 
 /** Combat teardown — clear any pending deferred triggers (e.g. Regenerate) and reset the damage accumulator */

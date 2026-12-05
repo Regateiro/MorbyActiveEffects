@@ -4,6 +4,27 @@ import { targetedTokens, effectsAPI } from "./morby-active-effects.js";
 /** Valid saving throw abilities, as accepted by the /mae dot command */
 const SAVE_ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
 
+/** Default healing applied by the Aid effect when no value is supplied */
+const AID_DEFAULT_HEAL = 5;
+
+/**
+ * Show a warning notification, if the Foundry UI is available.
+ * @param {string} message Warning text (module prefix is added automatically)
+ */
+function notify(message) {
+    globalThis.ui?.notifications?.warn?.(`Morby Active Effects | ${message}`);
+}
+
+/**
+ * Check for an alias without matching inherited object properties
+ * (e.g. "constructor" must not resolve to an effect).
+ * @param {string} alias
+ * @returns {boolean}
+ */
+function hasEffect(alias) {
+    return Object.prototype.hasOwnProperty.call(EFFECTS, alias);
+}
+
 /**
  * Register the /mae chat command with Foundry's chat-commands library.
  * @param {*} commands The commands API from the chat-commands module
@@ -29,30 +50,43 @@ export function cm_register(commands) {
  * @param {*} _messageData Message data (unused)
  * @returns {Object} Empty object (expected by the chat-commands library)
  */
-async function handleCommand(_chat, parameters, _messageData) {
+/** @visibleForTesting */
+export async function handleCommand(_chat, parameters, _messageData) {
     if (!effectsAPI) return {};
-    parameters = parameters.toLowerCase().split(" ");
+    // Collapse repeated whitespace and ignore a trailing space
+    const args = String(parameters ?? "").trim().toLowerCase().split(/\s+/);
+    const targetCount = Object.keys(targetedTokens).length;
 
     // Apply effect: /mae <alias> [value] [save]
-    if (Object.keys(targetedTokens).length > 0 && parameters[0] in EFFECTS) {
-        const effectInfo = EFFECTS[parameters[0]];
+    if (targetCount > 0 && hasEffect(args[0])) {
+        const effectInfo = EFFECTS[args[0]];
+        const value = args[1];
         // Effects with a dotsave change take an extra save ability parameter
         const save = effectInfo.changes.some(c => c.key === "flags.mae.dotsave")
-            ? (SAVE_ABILITIES.includes(parameters[2]) ? parameters[2] : "con")
+            ? (SAVE_ABILITIES.includes(args[2]) ? args[2] : "con")
             : undefined;
-        const effectMsg = effectInfo.toChatMessage(parameters[1], save);
-        await applyEffectToAllTargets(parameters[0], parameters[1], save);
+        const effectMsg = effectInfo.toChatMessage(value, save);
+        await applyEffectToAllTargets(args[0], value, save);
         if (effectMsg) {
             await ChatMessage.create({content: effectMsg});
         };
     // Remove effect: /mae clear <alias>
-    } else if (parameters[0] === "clear") {
-        if (parameters[1] in EFFECTS) {
-            const effectInfo = EFFECTS[parameters[1]];
+    } else if (args[0] === "clear") {
+        if (hasEffect(args[1])) {
+            const effectInfo = EFFECTS[args[1]];
             for (const token of Object.values(targetedTokens)) {
                 await effectsAPI.removeEffectOnToken(token.id, effectInfo.name);
             };
+            if (targetCount === 0) notify("No tokens are targeted; nothing was cleared.");
+        } else if (args[1]) {
+            notify(`Unknown effect "${args[1]}".`);
+        } else {
+            notify("Specify an effect to clear, e.g. /mae clear bless.");
         };
+    } else if (hasEffect(args[0])) {
+        notify("No tokens are targeted. Target at least one token before applying an effect.");
+    } else if (args[0]) {
+        notify(`Unknown effect "${args[0]}".`);
     };
 
     return {};
@@ -66,31 +100,52 @@ async function handleCommand(_chat, parameters, _messageData) {
  * @param {string} [save] User-supplied save ability for effects that require one
  */
 export async function applyEffectToAllTargets(effectId, value, save) {
-    if (!effectsAPI) return;
+    if (!effectsAPI || !hasEffect(effectId)) return;
     const effectInfo = EFFECTS[effectId];
-    if (!effectInfo) return;
     for (const token of Object.values(targetedTokens)) {
-        // Remove any existing effect with the same name (prevents stacking)
-        await effectsAPI.removeEffectOnToken(token.id, effectInfo.name);
-        // Build the effect via the library
-        const effect = await effectsAPI.buildDefault(null, effectInfo.name, effectInfo.icon);
-        effect.origin = `Actor.${token.document.actorId}`;
-        effect.isTemporary = Boolean(effectInfo.seconds);
-        effect.seconds = effectInfo.seconds;
-        effect.turns = null;
-        effect.rounds = null;
-        // Apply each change, potentially modified by handleDynamicChanges
-        for (const change of effectInfo.changes) {
-            effect.changes.push(
-                await handleDynamicChanges(effectInfo, token, change, value, save)
-            );
-        };
-        await effectsAPI.addEffectOnToken(token.id, effectInfo.name, effect);
-        // Aid is special: on application it also heals the target
-        if (effectInfo.id === "aid") {
-            await token.actor.applyDamage(-Number(value));
+        // One bad token (e.g. missing permissions) should not abort the rest
+        try {
+            // Remove any existing effect with the same name (prevents stacking)
+            await effectsAPI.removeEffectOnToken(token.id, effectInfo.name);
+            // Build the effect via the library
+            const effect = await effectsAPI.buildDefault(null, effectInfo.name, effectInfo.icon);
+            effect.origin = `Actor.${token.document.actorId}`;
+            effect.isTemporary = Boolean(effectInfo.seconds);
+            effect.seconds = effectInfo.seconds;
+            effect.turns = null;
+            effect.rounds = null;
+            // Apply each change, potentially modified by handleDynamicChanges
+            for (const change of effectInfo.changes) {
+                effect.changes.push(
+                    await handleDynamicChanges(effectInfo, token, change, value, save)
+                );
+            };
+            await effectsAPI.addEffectOnToken(token.id, effectInfo.name, effect);
+            // Aid is special: on application it also heals the target
+            if (effectInfo.id === "aid" && token.actor) {
+                const heal = value === undefined || value === "" ? AID_DEFAULT_HEAL : Number(value);
+                if (Number.isFinite(heal)) {
+                    await token.actor.applyDamage(-heal);
+                };
+            };
+        } catch (err) {
+            console.error(`Morby Active Effects | failed to apply ${effectInfo.name} to token ${token.id}`, err);
         };
     };
+};
+
+/**
+ * Apply the effect referenced by an "Apply Effect" chat button.
+ * Reads the effect id, user value and (for DOT effects) the save ability stored
+ * in the button's data attributes, then applies the effect to all targets.
+ * @param {{data: Function}} button jQuery-wrapped button element
+ */
+export async function applyEffectFromButton(button) {
+    await applyEffectToAllTargets(
+        button.data("effect-id"),
+        button.data("effect-value"),
+        button.data("effect-save")
+    );
 };
 
 /**
@@ -151,19 +206,22 @@ export async function handleDynamicChanges(effectInfo, token, change, value, sav
  * @param {string} parameters The raw parameter string from the chat input
  * @returns {Array} Array of autocomplete entry elements
  */
-function handleAutoComplete(menu, alias, parameters) {
-    parameters = parameters.toLowerCase().split(" ");
+/** @visibleForTesting */
+export function handleAutoComplete(menu, alias, parameters) {
+    // Keep the trailing empty entry ("aid ".split -> ["aid", ""]) so the
+    // second-parameter help branch is detected, while collapsing double spaces.
+    parameters = String(parameters ?? "").toLowerCase().split(/\s+/);
 
     let entries = [];
     const seen = new Set();
 
     // First parameter: autocomplete effect aliases
     if (parameters.length === 1) {
-        for (const alias in EFFECTS) {
-            if (!alias.startsWith(parameters[0])) continue;
-            if (seen.has(EFFECTS[alias].commands)) continue;
-            seen.add(EFFECTS[alias].commands);
-            entries.push(game.chatCommands.createInfoElement(EFFECTS[alias].commands));
+        for (const key of Object.keys(EFFECTS)) {
+            if (!key.startsWith(parameters[0])) continue;
+            if (seen.has(EFFECTS[key].commands)) continue;
+            seen.add(EFFECTS[key].commands);
+            entries.push(game.chatCommands.createInfoElement(EFFECTS[key].commands));
         }
         // If "clear" also matches, add a separator before it
         if (entries.length > 0 && "clear".startsWith(parameters[0])) {
@@ -178,16 +236,16 @@ function handleAutoComplete(menu, alias, parameters) {
         switch (parameters[0]) {
             case "clear":
                 // /mae clear <alias> — suggest matching aliases
-                for (const alias in EFFECTS) {
-                    if (!alias.startsWith(parameters[1])) continue;
-                    if (seen.has(EFFECTS[alias].commands)) continue;
-                    seen.add(EFFECTS[alias].commands);
-                    entries.push(game.chatCommands.createInfoElement(EFFECTS[alias].commands));
+                for (const key of Object.keys(EFFECTS)) {
+                    if (!key.startsWith(parameters[1])) continue;
+                    if (seen.has(EFFECTS[key].commands)) continue;
+                    seen.add(EFFECTS[key].commands);
+                    entries.push(game.chatCommands.createInfoElement(EFFECTS[key].commands));
                 }
                 break;
             default:
                 // /mae <alias> — show the effect's help text if available
-                if (parameters[0] in EFFECTS && EFFECTS[parameters[0]].help[parameters.length - 2]) {
+                if (hasEffect(parameters[0]) && EFFECTS[parameters[0]].help?.[parameters.length - 2]) {
                     entries.push(game.chatCommands.createInfoElement(EFFECTS[parameters[0]].help[parameters.length - 2]));
                 }
                 break;

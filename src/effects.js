@@ -1,4 +1,5 @@
 import { effectsAPI } from "./morby-active-effects.js";
+import { escapeHtml } from "./utils.js";
 
 /** Pending triggers (keyed by timestamp) awaiting save resolution before firing */
 let pendingTriggers = {};
@@ -10,6 +11,17 @@ let damageByCombatant = {};
 export function resetCombatState() {
     pendingTriggers = {};
     damageByCombatant = {};
+}
+
+/**
+ * Whether a combat document update represents an actual turn/round advance.
+ * `updateCombat` also fires for combatant changes (initiative, defeated, etc.),
+ * which must not re-run turn effects.
+ * @param {Object|null} changed The update payload passed to the hook
+ * @returns {boolean}
+ */
+export function isTurnChange(changed) {
+    return Boolean(changed && ("turn" in changed || "round" in changed));
 }
 
 /**
@@ -196,7 +208,7 @@ export async function applyHP(combatantId, isTemporary, formula, effectName, dir
     };
 
     await roll.toMessage({ sound: null, speaker: null,
-        flavor: `${combatant.name} ${isTemporary ? "gains up to" : "recovers"} ${roll.total} ${isTemporary ? "temporary HP" : "HP"} from ${effectName}${extraText}!`
+        flavor: `${escapeHtml(combatant.name)} ${isTemporary ? "gains up to" : "recovers"} ${roll.total} ${isTemporary ? "temporary HP" : "HP"} from ${escapeHtml(effectName)}${extraText}!`
     }, {rollMode: "public"});
 };
 
@@ -245,9 +257,9 @@ function getDamageMultiplier(actor, damageType) {
 export async function applyDamage(combatantId, formula, effectName, halfDamage = false, direct = false, damageType = null) {
     if (formula == null || formula === "") return;
 
-    // Ensure combatant and roll
+    // Ensure combatant, actor and roll
     const { combatant, actor } = getCombatant(combatantId);
-    if (!combatant) return;
+    if (!combatant || !actor) return;
     const roll = await evaluateFormula(formula, "damage");
     if (!roll) return;
 
@@ -264,7 +276,7 @@ export async function applyDamage(combatantId, formula, effectName, halfDamage =
 
     // Show a chat message with the damage application
     await roll.toMessage({ sound: null, speaker: null,
-        flavor: `${combatant.name} suffers ${amount} points of damage from ${effectName}!`
+        flavor: `${escapeHtml(combatant.name)} suffers ${amount} points of damage from ${escapeHtml(effectName)}!`
     }, {rollMode: "public"});
 };
 
@@ -284,20 +296,18 @@ async function requestSave(combatantId, save, effectName, opts = {}) {
     const { formula = "", timestamp, removeOnSave = true, halfDamage = false, damageType = null } = opts;
     const { combatant } = getCombatant(combatantId);
     if (!combatant) return;
-    // Escape helper function
-    const esc = (s) => String(s).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
     // Attribute builder helper function
     const attr = (obj) => Object.entries(obj)
         .filter(([, v]) => v !== null && v !== undefined)
-        .map(([k, v]) => `data-${k}='${esc(v)}'`).join(' ');
+        .map(([k, v]) => `data-${k}='${escapeHtml(v)}'`).join(' ');
     // Base attributes
     const base = { "combatant-id": combatantId, "effect-name": effectName, "effect-formula": formula, timestamp, "damage-type": damageType };
     // Define the html buttons using the attributes
-    const roll = `<button class='mae-save-roll' ${attr({ "combatant-id": combatantId, "ability-id": save })}><i class="fas fa-dice-d20"></i>Roll ${esc(save)} Save</button>`;
+    const roll = `<button class='mae-save-roll' ${attr({ "combatant-id": combatantId, "ability-id": save })}><i class="fas fa-dice-d20"></i>Roll ${escapeHtml(save)} Save</button>`;
     const success = `<button class='mae-save-success' ${attr({ ...base, remove: removeOnSave, "half-damage": halfDamage })}><i class="fas fa-check"></i>Success</button>`;
     const fail = `<button class='mae-save-failure' ${attr(base)}><i class="fas fa-xmark"></i>Failure</button>`;
     // Display chat message
-    await ChatMessage.create({content: `${combatant.name} must roll a(n) ${save} save against ${effectName}. <hr/> ${roll} <hr/> ${success} ${fail}`, whisper: game.userId});
+    await ChatMessage.create({content: `${escapeHtml(combatant.name)} must roll a(n) ${escapeHtml(save)} save against ${escapeHtml(effectName)}. <hr/> ${roll} <hr/> ${success} ${fail}`, whisper: game.userId});
 };
 
 /**
@@ -318,7 +328,7 @@ export async function handleRealityBreak(combatantId, timestamp) {
         case 2:
             // Stunned + 6d12 damage
             await roll.toMessage({ sound: null, speaker: null,
-                flavor: `Reality Break: ${combatant.name} is sees a Vision of the Far Realm and is <b>stunned</b> until the end of the turn!`
+                flavor: `Reality Break: ${escapeHtml(combatant.name)} sees a Vision of the Far Realm and is <b>stunned</b> until the end of the turn!`
             }, {rollMode: "public"});
             await applyDamage(combatantId, "6d12", "from Reality Break's Vision of the Far Realm");
             return 0;
@@ -327,7 +337,7 @@ export async function handleRealityBreak(combatantId, timestamp) {
         case 5:
             // DEX save vs 8d12 (half on success)
             await roll.toMessage({ sound: null, speaker: null,
-                flavor: `Reality Break: ${combatant.name} is swallowed by a Rending Rift!`
+                flavor: `Reality Break: ${escapeHtml(combatant.name)} is swallowed by a Rending Rift!`
             }, {rollMode: "public"});
             await requestSave(combatantId, "DEX", "Reality Break's Rending Rift", { formula: "8d12", timestamp, removeOnSave: false, halfDamage: true });
             return 1;
@@ -336,7 +346,7 @@ export async function handleRealityBreak(combatantId, timestamp) {
         case 8:
             // Prone + 10d12 damage
             await roll.toMessage({ sound: null, speaker: null,
-                flavor: `Reality Break: ${combatant.name} teleports up to 30 feet through a wormhole and is knocked <b>prone</b>!`
+                flavor: `Reality Break: ${escapeHtml(combatant.name)} teleports up to 30 feet through a wormhole and is knocked <b>prone</b>!`
             }, {rollMode: "public"});
             await applyDamage(combatantId, "10d12", "from Reality Break's Wormhole");
             return 0;
@@ -344,7 +354,7 @@ export async function handleRealityBreak(combatantId, timestamp) {
         case 10:
             // Blinded + 10d12 damage
             await roll.toMessage({ sound: null, speaker: null,
-                flavor: `Reality Break: ${combatant.name} chilled by the Dark Void and is <b>blinded</b> until the end of the turn!`
+                flavor: `Reality Break: ${escapeHtml(combatant.name)} is chilled by the Dark Void and is <b>blinded</b> until the end of the turn!`
             }, {rollMode: "public"});
             await applyDamage(combatantId, "10d12", "from Reality Break's Dark Void");
     };
@@ -369,13 +379,13 @@ export async function handleConfusion(combatantId) {
         case 1:
             // Random direction movement, no action
             await roll.toMessage({ sound: null, speaker: null,
-                flavor: `Confusion: ${combatant.name} uses all its movement to move in a random direction. The creature doesn't take an action this turn!`
+                flavor: `Confusion: ${escapeHtml(combatant.name)} uses all its movement to move in a random direction. The creature doesn't take an action this turn!`
             }, {rollMode: "public"});
 
             const dirRoll = new Roll("1d8");
             await dirRoll.evaluate({async: true});
             await dirRoll.toMessage({ sound: null, speaker: null,
-                flavor: `Confusion: ${combatant.name} uses all its movement to move <b>${CONFUSION_DIRECTIONS[dirRoll.total - 1]}</b>!`
+                flavor: `Confusion: ${escapeHtml(combatant.name)} uses all its movement to move <b>${CONFUSION_DIRECTIONS[dirRoll.total - 1]}</b>!`
             }, {rollMode: "public"});
             break;
         case 2:
@@ -385,21 +395,21 @@ export async function handleConfusion(combatantId) {
         case 6:
             // No movement or action
             await roll.toMessage({ sound: null, speaker: null,
-                flavor: `Confusion: ${combatant.name} doesn't move or take actions this turn!`
+                flavor: `Confusion: ${escapeHtml(combatant.name)} doesn't move or take actions this turn!`
             }, {rollMode: "public"});
             break;
         case 7:
         case 8:
             // Random melee attack
             await roll.toMessage({ sound: null, speaker: null,
-                flavor: `Confusion: ${combatant.name} uses its action to make a melee attack against a randomly determined creature within its reach. If there is no creature within its reach, they do nothing this turn!`
+                flavor: `Confusion: ${escapeHtml(combatant.name)} uses its action to make a melee attack against a randomly determined creature within its reach. If there is no creature within its reach, they do nothing this turn!`
             }, {rollMode: "public"});
             break;
         case 9:
         case 10:
             // Acts normally
             await roll.toMessage({ sound: null, speaker: null,
-                flavor: `Confusion: ${combatant.name} can act and move normally!!`
+                flavor: `Confusion: ${escapeHtml(combatant.name)} can act and move normally!!`
             }, {rollMode: "public"});
     };
 }
