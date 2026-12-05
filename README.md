@@ -55,7 +55,7 @@ For example, to deal `2d6` damage at the start of each turn with a Dexterity sav
 
 ### Token Ownership and Applying Effects
 
-Upon executing a command to apply an effect, the effect will only be automatically applied on tokens you have ownership over, as a player will usually lack the permissions to access another player's character token.
+Upon executing a command to apply an effect, the effect will only be automatically applied on tokens you have ownership over, as a player will usually lack the permissions to create effects on another player's character token.
 
 However, upon executing a command, a chat message will also appear which indicates on whom the effect is being placed and contains a button that allows the affected players to target their own tokens and apply the effect themselves.
 
@@ -63,13 +63,16 @@ However, upon executing a command, a chat message will also appear which indicat
 
 To clear effects applied by the Morby Active Effects module, you can just delete the effect from the token using the character sheet, or by using the clear command while targeting the desired token as follows: `/mae clear <effect name>`.
 
-## Targeting Players / Enemies for Effects
+## Targeting Tokens
 
-This module uses [Smart Target](https://foundryvtt.com/packages/smarttarget) to help with the task of targeting tokens with your juicy effects.
+Effects are applied to the tokens you target using Foundry's native targeting. Target
+tokens with the standard controls (by default, right-click a token) and target
+multiple tokens with the same controls or with any targeting module you use.
 
-In short, to target a token you just need to hold the `alt` key while clicking on the token. To target multiple tokens, hold `shift + alt` while clicking on the tokens. However, make sure you click on the canvas before pressing `alt` if you've just used the chat or it won't work (yey for foundry).
-
-Look into the Smart Target configuration options if you'd rather use sticky targeting (you just need to press `alt` to target multiple tokens but you need to click on the tokens again to untarget them), or to change other settings.
+The module listens to Foundry's `targetToken` hook, so any module that updates
+native token targeting is compatible. [Smart Target](https://foundryvtt.com/packages/smarttarget)
+is recommended if you like alt-click/sticky targeting — it makes targeting easier,
+but it is no longer a required dependency.
 
 ## Development
 
@@ -90,8 +93,9 @@ make compress        # create module.zip from src/
 make install         # install into ~/.local/share/FoundryVTT/Data/modules/
 ```
 
-See [`docs/CODE_REVIEW.md`](docs/CODE_REVIEW.md) for the latest review notes and
-[`CHANGELOG.md`](CHANGELOG.md) for release history.
+See [`docs/CODE_REVIEW.md`](docs/CODE_REVIEW.md) for review notes,
+[`docs/DEPENDENCY_REMOVAL.md`](docs/DEPENDENCY_REMOVAL.md) for the 0.6.0 dependency
+cleanup, and [`CHANGELOG.md`](CHANGELOG.md) for release history.
 
 ## Future Module Features
 

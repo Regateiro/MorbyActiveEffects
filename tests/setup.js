@@ -1,20 +1,32 @@
 import { vi, beforeEach } from "vitest";
 
 /**
- * Mock the Foundry module so chat-commands.js and effects.js
- * get a clean effectsAPI + targetedTokens per test file.
+ * Mock the entry module so chat-commands.js and effects.js share a clean
+ * targetedTokens object without running the module's Hooks registrations.
  */
 vi.mock("../src/morby-active-effects.js", async () => {
     const actual = await vi.importActual("../src/morby-active-effects.js");
     return {
-        effectsAPI: {
-            removeEffectOnToken: vi.fn(),
-            buildDefault: vi.fn().mockResolvedValue({ changes: [] }),
-            addEffectOnToken: vi.fn(),
-        },
         targetedTokens: actual.targetedTokens,
     };
 });
+
+/**
+ * Mock the native ActiveEffect helpers for command/turn-processing tests.
+ * The helpers themselves are unit-tested in active-effects.test.js.
+ */
+vi.mock("../src/active-effects.js", () => ({
+    EFFECT_MODE: { CUSTOM: 0, MULTIPLY: 1, ADD: 2, DOWNGRADE: 3, UPGRADE: 4, OVERRIDE: 5 },
+    buildEffect: vi.fn(({ name, icon, origin, seconds }) => ({
+        label: name,
+        icon,
+        origin,
+        seconds,
+        changes: [],
+    })),
+    addEffect: vi.fn(),
+    removeEffect: vi.fn(),
+}));
 
 /* ---------- Foundry global mocks ---------- */
 
@@ -51,20 +63,10 @@ globalThis.Hooks = {
 const freshGame = () => ({
     user: { isGM: true, _id: "test-gm" },
     modules: {
-        get: vi.fn((id) => {
-            if (id === "active-effect-manager-lib") {
-                return {
-                    api: {
-                        removeEffectOnToken: vi.fn(),
-                        buildDefault: vi.fn().mockResolvedValue({ changes: [] }),
-                        addEffectOnToken: vi.fn(),
-                    },
-                };
-            }
-            return null;
-        }),
+        get: vi.fn().mockReturnValue(null),
     },
     combat: null,
+    time: { worldTime: 0 },
     actors: {
         tokens: {},
         filter: vi.fn().mockReturnValue([]),
@@ -84,6 +86,11 @@ globalThis.ui = {
     notifications: {
         warn: vi.fn(),
     },
+};
+
+/** Foundry CONFIG stub (round timing) */
+globalThis.CONFIG = {
+    time: { roundTime: 6 },
 };
 
 /** Mock Roll — evaluates to a fixed total unless overridden via mockRollTotal */

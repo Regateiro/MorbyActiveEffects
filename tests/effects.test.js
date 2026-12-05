@@ -11,7 +11,7 @@ import {
     resetCombatState,
 } from "../src/effects.js";
 import { mockCombatant, mockActor, setCombatCombatant, setActorForToken } from "./helpers.js";
-import { effectsAPI, targetedTokens } from "../src/morby-active-effects.js";
+import { removeEffect } from "../src/active-effects.js";
 
 /* ---------- applyDamage ---------- */
 
@@ -363,7 +363,6 @@ describe("handleResolvedSaveRequest", () => {
         a.flags = { mae: { searingsmite: "1d6", regenerate: "10" } };
         setCombatCombatant(c, "current");
         setActorForToken(c.tokenId, a);
-        effectsAPI.removeEffectOnToken = vi.fn();
 
         // Searing Smite requests a save (-> one pending), Regenerate is deferred
         // Since roll total is irrelevant for requestSave, set to any value
@@ -380,7 +379,7 @@ describe("handleResolvedSaveRequest", () => {
         // This calls applyDamage(-10) for healing
         expect(a.applyDamage).toHaveBeenCalledWith(-10);
         // Lacerated removal not called since we didn't set the lacerated flag
-        expect(effectsAPI.removeEffectOnToken).not.toHaveBeenCalled();
+        expect(removeEffect).not.toHaveBeenCalled();
     });
 
     it("decrements counter safely on double-click", async () => {
@@ -392,7 +391,6 @@ describe("handleResolvedSaveRequest", () => {
         a.flags = { mae: { searingsmite: "1d6", regenerate: "10" } };
         setCombatCombatant(c, "current");
         setActorForToken(c.tokenId, a);
-        effectsAPI.removeEffectOnToken = vi.fn();
 
         setRollTotal(10);
         await handleTurnStartEffects(game.combat);
@@ -414,7 +412,6 @@ describe("handleResolvedSaveRequest", () => {
         a.flags = { mae: { searingsmite: "1d6", regenerate: "10" } };
         setCombatCombatant(c, "current");
         setActorForToken(c.tokenId, a);
-        effectsAPI.removeEffectOnToken = vi.fn();
 
         setRollTotal(10);
         await handleTurnStartEffects(game.combat);
@@ -529,7 +526,6 @@ describe("handleTurnStartEffects", () => {
 
     it("applies Regenerate healing and removes Lacerated, flushes net negative", async () => {
         const { c, a } = setup({ regenerate: "10", lacerated: "1d6" });
-        effectsAPI.removeEffectOnToken = vi.fn();
         // Regenerate rolls 10 (heal = -10), Lacerated rolls 8 (damage = +8)
         // But both go through the accumulator: -10 + 8 = -2 net
         // We can only set one roll total, so use a single-effect scenario:
@@ -539,7 +535,7 @@ describe("handleTurnStartEffects", () => {
         await handleTurnStartEffects(game.combat);
         // Accumulator: lacerated +8, then regenerate heal -8. Net = 0, no flush
         expect(a.applyDamage).not.toHaveBeenCalled();
-        expect(effectsAPI.removeEffectOnToken).toHaveBeenCalledWith(c.tokenId, "Lacerated");
+        expect(removeEffect).toHaveBeenCalledWith(a, "Lacerated");
     });
 
     it("applies dot damage at turn start and flushes", async () => {
@@ -561,14 +557,13 @@ describe("handleTurnStartEffects", () => {
         const ts = "123450003";
         vi.spyOn(Date, "now").mockReturnValue(Number(ts));
         const { c, a } = setup({ searingsmite: "1d6", regenerate: "10" });
-        effectsAPI.removeEffectOnToken = vi.fn();
 
         setRollTotal(10);
         await handleTurnStartEffects(game.combat);
 
         // Regenerate should not have fired yet (save pending)
         expect(a.applyDamage).not.toHaveBeenCalled();
-        expect(effectsAPI.removeEffectOnToken).not.toHaveBeenCalled();
+        expect(removeEffect).not.toHaveBeenCalled();
 
         // Resolve the pending save — Regenerate should now fire
         await handleResolvedSaveRequest(ts);
@@ -616,20 +611,18 @@ describe("handleTurnEndEffects", () => {
 
     it("applies Melf's Acid Arrow damage, removes effect, and flushes", async () => {
         const { c, a } = setup({ acidarrow: "2d4" });
-        effectsAPI.removeEffectOnToken = vi.fn();
         setRollTotal(7);
         await handleTurnEndEffects(game.combat);
         expect(a.applyDamage).toHaveBeenCalledWith(7);
-        expect(effectsAPI.removeEffectOnToken).toHaveBeenCalledWith(c.tokenId, "Melf's Acid Arrow");
+        expect(removeEffect).toHaveBeenCalledWith(a, "Melf's Acid Arrow");
     });
 
     it("applies Vitriolic Sphere damage, removes effect, and flushes", async () => {
         const { c, a } = setup({ vsphere: "5d4" });
-        effectsAPI.removeEffectOnToken = vi.fn();
         setRollTotal(12);
         await handleTurnEndEffects(game.combat);
         expect(a.applyDamage).toHaveBeenCalledWith(12);
-        expect(effectsAPI.removeEffectOnToken).toHaveBeenCalledWith(c.tokenId, "Vitriolic Sphere");
+        expect(removeEffect).toHaveBeenCalledWith(a, "Vitriolic Sphere");
     });
 
     it("requests CON save for Lacerated (no damage formula)", async () => {

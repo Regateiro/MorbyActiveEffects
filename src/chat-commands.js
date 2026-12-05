@@ -1,5 +1,6 @@
+import { addEffect, buildEffect, removeEffect } from "./active-effects.js";
 import { EFFECTS } from "./effect-data.js";
-import { targetedTokens, effectsAPI } from "./morby-active-effects.js";
+import { targetedTokens } from "./morby-active-effects.js";
 
 /** Valid saving throw abilities, as accepted by the /mae dot command */
 const SAVE_ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
@@ -52,7 +53,6 @@ export function cm_register(commands) {
  */
 /** @visibleForTesting */
 export async function handleCommand(_chat, parameters, _messageData) {
-    if (!effectsAPI) return {};
     // Collapse repeated whitespace and ignore a trailing space
     const args = String(parameters ?? "").trim().toLowerCase().split(/\s+/);
     const targetCount = Object.keys(targetedTokens).length;
@@ -75,7 +75,7 @@ export async function handleCommand(_chat, parameters, _messageData) {
         if (hasEffect(args[1])) {
             const effectInfo = EFFECTS[args[1]];
             for (const token of Object.values(targetedTokens)) {
-                await effectsAPI.removeEffectOnToken(token.id, effectInfo.name);
+                await removeEffect(token.actor, effectInfo.name);
             };
             if (targetCount === 0) notify("No tokens are targeted; nothing was cleared.");
         } else if (args[1]) {
@@ -100,27 +100,25 @@ export async function handleCommand(_chat, parameters, _messageData) {
  * @param {string} [save] User-supplied save ability for effects that require one
  */
 export async function applyEffectToAllTargets(effectId, value, save) {
-    if (!effectsAPI || !hasEffect(effectId)) return;
+    if (!hasEffect(effectId)) return;
     const effectInfo = EFFECTS[effectId];
     for (const token of Object.values(targetedTokens)) {
         // One bad token (e.g. missing permissions) should not abort the rest
         try {
-            // Remove any existing effect with the same name (prevents stacking)
-            await effectsAPI.removeEffectOnToken(token.id, effectInfo.name);
-            // Build the effect via the library
-            const effect = await effectsAPI.buildDefault(null, effectInfo.name, effectInfo.icon);
-            effect.origin = `Actor.${token.document.actorId}`;
-            effect.isTemporary = Boolean(effectInfo.seconds);
-            effect.seconds = effectInfo.seconds;
-            effect.turns = null;
-            effect.rounds = null;
-            // Apply each change, potentially modified by handleDynamicChanges
+            // Build the effect data, adding each change modified by handleDynamicChanges
+            const effect = buildEffect({
+                name: effectInfo.name,
+                icon: effectInfo.icon,
+                origin: `Actor.${token.document.actorId}`,
+                seconds: effectInfo.seconds,
+            });
             for (const change of effectInfo.changes) {
                 effect.changes.push(
                     await handleDynamicChanges(effectInfo, token, change, value, save)
                 );
             };
-            await effectsAPI.addEffectOnToken(token.id, effectInfo.name, effect);
+            // Add (replacing any existing effect with the same name to prevent stacking)
+            await addEffect(token.actor, effectInfo.name, effect);
             // Aid is special: on application it also heals the target
             if (effectInfo.id === "aid" && token.actor) {
                 const heal = value === undefined || value === "" ? AID_DEFAULT_HEAL : Number(value);

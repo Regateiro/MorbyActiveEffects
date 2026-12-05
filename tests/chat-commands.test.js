@@ -1,7 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { handleDynamicChanges, applyEffectToAllTargets, applyEffectFromButton, handleCommand, handleAutoComplete } from "../src/chat-commands.js";
+import { addEffect, buildEffect, removeEffect } from "../src/active-effects.js";
 import { effectInfo, changeObj, mockToken } from "./helpers.js";
-import { targetedTokens, effectsAPI } from "../src/morby-active-effects.js";
+import { targetedTokens } from "../src/morby-active-effects.js";
+
+/** Build a targeted-token stub with an actor that can receive effects. */
+function targetToken(id = "t1") {
+    return {
+        id,
+        name: id === "t1" ? "Goblin" : "Orc",
+        document: { actorId: `a-${id}`, height: 1, width: 1 },
+        actor: { applyDamage: vi.fn() },
+    };
+}
 
 describe("handleDynamicChanges", () => {
     describe("locked / unlocked value override", () => {
@@ -138,52 +149,42 @@ describe("applyEffectToAllTargets", () => {
 
     it("no-ops when no tokens are targeted", async () => {
         await applyEffectToAllTargets("bless");
-        expect(effectsAPI.removeEffectOnToken).not.toHaveBeenCalled();
-        expect(effectsAPI.addEffectOnToken).not.toHaveBeenCalled();
+        expect(addEffect).not.toHaveBeenCalled();
     });
 
     it("returns early when effectId is unknown", async () => {
-        const token = { id: "t1", name: "Goblin", document: { actorId: "a1" } };
-        targetedTokens["t1"] = token;
+        targetedTokens["t1"] = targetToken();
         await expect(applyEffectToAllTargets("nonexistent")).resolves.toBeUndefined();
-        expect(effectsAPI.addEffectOnToken).not.toHaveBeenCalled();
+        expect(addEffect).not.toHaveBeenCalled();
     });
 
     it("does not resolve inherited object keys as effects", async () => {
-        const token = { id: "t1", name: "Goblin", document: { actorId: "a1" } };
-        targetedTokens["t1"] = token;
+        targetedTokens["t1"] = targetToken();
         await expect(applyEffectToAllTargets("constructor")).resolves.toBeUndefined();
-        expect(effectsAPI.addEffectOnToken).not.toHaveBeenCalled();
+        expect(addEffect).not.toHaveBeenCalled();
     });
 
-    it("removes existing effect, builds default, adds it to all targeted tokens", async () => {
-        const token = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 } };
+    it("builds the effect and adds it to each targeted token actor", async () => {
+        const token = targetToken();
         targetedTokens["t1"] = token;
 
         await applyEffectToAllTargets("bless");
 
-        expect(effectsAPI.removeEffectOnToken).toHaveBeenCalledWith("t1", "Bless");
-        expect(effectsAPI.buildDefault).toHaveBeenCalledWith(null, "Bless", expect.any(String));
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledWith("t1", "Bless", expect.objectContaining({
-            origin: "Actor.a1",
+        expect(buildEffect).toHaveBeenCalledWith(expect.objectContaining({
+            name: "Bless",
+            icon: expect.any(String),
+            origin: "Actor.a-t1",
+            seconds: 60,
         }));
-    });
-
-    it("sets effect duration from effectInfo.seconds", async () => {
-        const token = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 } };
-        targetedTokens["t1"] = token;
-
-        await applyEffectToAllTargets("bless");
-
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledWith(
-            "t1",
+        expect(addEffect).toHaveBeenCalledWith(
+            token.actor,
             "Bless",
-            expect.objectContaining({ isTemporary: true, seconds: 60 }),
+            expect.objectContaining({ origin: "Actor.a-t1" }),
         );
     });
 
     it("applies Aid healing to each token", async () => {
-        const token = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 }, actor: { applyDamage: vi.fn() } };
+        const token = targetToken();
         targetedTokens["t1"] = token;
 
         await applyEffectToAllTargets("aid", "10");
@@ -192,7 +193,7 @@ describe("applyEffectToAllTargets", () => {
     });
 
     it("uses the default Aid healing when no value is provided", async () => {
-        const token = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 }, actor: { applyDamage: vi.fn() } };
+        const token = targetToken();
         targetedTokens["t1"] = token;
 
         await applyEffectToAllTargets("aid");
@@ -201,7 +202,7 @@ describe("applyEffectToAllTargets", () => {
     });
 
     it("does not apply NaN healing for a non-numeric Aid value", async () => {
-        const token = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 }, actor: { applyDamage: vi.fn() } };
+        const token = targetToken();
         targetedTokens["t1"] = token;
 
         await applyEffectToAllTargets("aid", "lots");
@@ -210,43 +211,39 @@ describe("applyEffectToAllTargets", () => {
     });
 
     it("continues applying to remaining tokens when one token fails", async () => {
-        const token1 = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 } };
-        const token2 = { id: "t2", name: "Orc", document: { actorId: "a2", height: 1, width: 1 } };
+        const token1 = targetToken("t1");
+        const token2 = targetToken("t2");
         targetedTokens["t1"] = token1;
         targetedTokens["t2"] = token2;
-        effectsAPI.removeEffectOnToken.mockRejectedValueOnce(new Error("no permission"));
+        addEffect.mockRejectedValueOnce(new Error("no permission"));
 
         await applyEffectToAllTargets("bless");
 
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledTimes(1);
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledWith("t2", "Bless", expect.any(Object));
+        expect(addEffect).toHaveBeenCalledTimes(2);
+        expect(addEffect).toHaveBeenLastCalledWith(token2.actor, "Bless", expect.any(Object));
     });
 
     it("defaults dot damage to 0 instead of null when no value is given", async () => {
-        const token = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 } };
+        const token = targetToken();
         targetedTokens["t1"] = token;
 
         await applyEffectToAllTargets("dot");
 
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledWith(
-            "t1",
-            "Damage Over Time",
-            expect.objectContaining({
-                changes: expect.arrayContaining([
-                    expect.objectContaining({ key: "flags.mae.dot", value: "0" }),
-                ]),
-            }),
-        );
+        expect(addEffect).toHaveBeenCalledWith(token.actor, "Damage Over Time", expect.objectContaining({
+            changes: expect.arrayContaining([
+                expect.objectContaining({ key: "flags.mae.dot", value: "0" }),
+            ]),
+        }));
     });
 
     it("applies the dot effect with damage and save changes", async () => {
-        const token = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 } };
+        const token = targetToken();
         targetedTokens["t1"] = token;
 
         await applyEffectToAllTargets("dot", "2d6", "dex");
 
-        expect(effectsAPI.buildDefault).toHaveBeenCalledWith(null, "Damage Over Time", expect.any(String));
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledWith("t1", "Damage Over Time", expect.objectContaining({
+        expect(buildEffect).toHaveBeenCalledWith(expect.objectContaining({ name: "Damage Over Time" }));
+        expect(addEffect).toHaveBeenCalledWith(token.actor, "Damage Over Time", expect.objectContaining({
             changes: expect.arrayContaining([
                 expect.objectContaining({ key: "flags.mae.dot", value: "2d6" }),
                 expect.objectContaining({ key: "flags.mae.dotsave", value: "dex" }),
@@ -255,15 +252,16 @@ describe("applyEffectToAllTargets", () => {
     });
 
     it("processes multiple targeted tokens", async () => {
-        const token1 = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 } };
-        const token2 = { id: "t2", name: "Orc", document: { actorId: "a2", height: 1, width: 1 } };
+        const token1 = targetToken("t1");
+        const token2 = targetToken("t2");
         targetedTokens["t1"] = token1;
         targetedTokens["t2"] = token2;
 
         await applyEffectToAllTargets("bless");
 
-        expect(effectsAPI.removeEffectOnToken).toHaveBeenCalledTimes(2);
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledTimes(2);
+        expect(addEffect).toHaveBeenCalledTimes(2);
+        expect(addEffect).toHaveBeenCalledWith(token1.actor, "Bless", expect.any(Object));
+        expect(addEffect).toHaveBeenCalledWith(token2.actor, "Bless", expect.any(Object));
     });
 });
 
@@ -280,12 +278,13 @@ describe("applyEffectFromButton", () => {
     }
 
     it("forwards the effect id and value from the button data", async () => {
-        targetedTokens["t1"] = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 } };
+        const token = targetToken();
+        targetedTokens["t1"] = token;
 
         await applyEffectFromButton(button({ "effect-id": "aid", "effect-value": "8" }));
 
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledWith(
-            "t1",
+        expect(addEffect).toHaveBeenCalledWith(
+            token.actor,
             "Aid",
             expect.objectContaining({
                 changes: expect.arrayContaining([
@@ -296,12 +295,13 @@ describe("applyEffectFromButton", () => {
     });
 
     it("forwards the save ability stored on the button (regression: DOT lost its save)", async () => {
-        targetedTokens["t1"] = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 } };
+        const token = targetToken();
+        targetedTokens["t1"] = token;
 
         await applyEffectFromButton(button({ "effect-id": "dot", "effect-value": "2d6", "effect-save": "dex" }));
 
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledWith(
-            "t1",
+        expect(addEffect).toHaveBeenCalledWith(
+            token.actor,
             "Damage Over Time",
             expect.objectContaining({
                 changes: expect.arrayContaining([
@@ -313,12 +313,13 @@ describe("applyEffectFromButton", () => {
     });
 
     it("defaults the DOT save to CON when the button has no save data", async () => {
-        targetedTokens["t1"] = { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 } };
+        const token = targetToken();
+        targetedTokens["t1"] = token;
 
         await applyEffectFromButton(button({ "effect-id": "dot", "effect-value": "1d8" }));
 
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledWith(
-            "t1",
+        expect(addEffect).toHaveBeenCalledWith(
+            token.actor,
             "Damage Over Time",
             expect.objectContaining({
                 changes: expect.arrayContaining([
@@ -336,26 +337,24 @@ describe("handleCommand", () => {
         Object.keys(targetedTokens).forEach(k => delete targetedTokens[k]);
     });
 
-    function target() {
-        return { id: "t1", name: "Goblin", document: { actorId: "a1", height: 1, width: 1 } };
-    }
-
     it("applies an effect with extra whitespace and mixed case", async () => {
-        targetedTokens["t1"] = target();
+        const token = targetToken();
+        targetedTokens["t1"] = token;
 
         await handleCommand({}, "  BLESS  ", {});
 
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledWith("t1", "Bless", expect.any(Object));
+        expect(addEffect).toHaveBeenCalledWith(token.actor, "Bless", expect.any(Object));
         expect(ChatMessage.create).toHaveBeenCalled();
     });
 
     it("collapses repeated whitespace when parsing dot damage and save", async () => {
-        targetedTokens["t1"] = target();
+        const token = targetToken();
+        targetedTokens["t1"] = token;
 
         await handleCommand({}, "dot   2d6   dex", {});
 
-        expect(effectsAPI.addEffectOnToken).toHaveBeenCalledWith(
-            "t1",
+        expect(addEffect).toHaveBeenCalledWith(
+            token.actor,
             "Damage Over Time",
             expect.objectContaining({
                 changes: expect.arrayContaining([
@@ -367,18 +366,19 @@ describe("handleCommand", () => {
     });
 
     it("clears an effect from all targeted tokens", async () => {
-        targetedTokens["t1"] = target();
+        const token = targetToken();
+        targetedTokens["t1"] = token;
 
         await handleCommand({}, "clear bless", {});
 
-        expect(effectsAPI.removeEffectOnToken).toHaveBeenCalledWith("t1", "Bless");
+        expect(removeEffect).toHaveBeenCalledWith(token.actor, "Bless");
     });
 
     it("warns when no tokens are targeted", async () => {
         await handleCommand({}, "bless", {});
 
         expect(ui.notifications.warn).toHaveBeenCalledWith(expect.stringContaining("No tokens"));
-        expect(effectsAPI.addEffectOnToken).not.toHaveBeenCalled();
+        expect(addEffect).not.toHaveBeenCalled();
     });
 
     it("warns about unknown effects", async () => {
@@ -388,11 +388,11 @@ describe("handleCommand", () => {
     });
 
     it("does not treat inherited object keys as effects", async () => {
-        targetedTokens["t1"] = target();
+        targetedTokens["t1"] = targetToken();
 
         await handleCommand({}, "constructor", {});
 
-        expect(effectsAPI.addEffectOnToken).not.toHaveBeenCalled();
+        expect(addEffect).not.toHaveBeenCalled();
         expect(ui.notifications.warn).toHaveBeenCalledWith(expect.stringContaining("Unknown effect"));
     });
 

@@ -1,15 +1,6 @@
+import { EFFECT_MODE } from "./active-effects.js";
 import { targetedTokens } from "./morby-active-effects.js";
 import { escapeHtml } from "./utils.js";
-
-/** ActiveEffect change modes as defined by Foundry VTT */
-const EFFECT_MODE = {
-    CUSTOM: 0,
-    MULTIPLY: 1,
-    ADD: 2,
-    DOWNGRADE: 3,
-    UPGRADE: 4,
-    OVERRIDE: 5
-};
 
 /**
  * Internal effect definitions.

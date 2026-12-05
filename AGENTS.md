@@ -16,7 +16,8 @@ make install      # Install to ~/.local/share/FoundryVTT/Data/modules/
 ## Architecture
 
 - Entry point: `src/morby-active-effects.js`
-- Dependencies: active-effect-manager-lib, _chatcommands, smarttarget, ATL, bettercombatdamage
+- Dependencies: _chatcommands, ATL
+- Optional/recommended: Smart Target (targeting UX only; native targeting is used in code)
 - System: dnd5e >= 2.4.4
 - FoundryVTT: >= 10.291
 
@@ -25,11 +26,9 @@ make install      # Install to ~/.local/share/FoundryVTT/Data/modules/
 ### 1. Initialization (`morby-active-effects.js`)
 ```
 Hooks.once("ready")
-  ├── Guard: active-effect-manager-lib found? → return early with error if not
-  ├── Grab active-effect-manager-lib API → effectsAPI
   ├── Init flags.mae {} on all owned actors
   ├── Bind namespaced jQuery events (.mae) with .off() for hot-reload safety:
-  │   ├── .mae-apply-effect click → applyEffectToAllTargets(effectId, value)
+  │   ├── .mae-apply-effect click → applyEffectFromButton(button)
   │   ├── .mae-save-roll click → actor.rollAbilitySave(abilityId)
   │   ├── .mae-save-success click → remove effect? → applyDamage half? → handleResolvedSaveRequest → delete msg
   │   └── .mae-save-failure click → applyDamage → handleResolvedSaveRequest → delete msg
@@ -44,23 +43,22 @@ Hooks.on("chatCommandsReady")
             ├── handleAutoComplete: O(N) with Set dedup, supports "clear" sub-command
             └── handleCommand:
                  ├── /mae <effect> [value] → applyEffectToAllTargets + ChatMessage
-                 └── /mae clear <effect> → effectsAPI.removeEffectOnToken per target
+                 └── /mae clear <effect> → removeEffect(token.actor, name) per target
 ```
 
 ### 3. Effect Application (`chat-commands.js`)
 ```
 applyEffectToAllTargets(effectId, value)
-  ├── Guard: effectsAPI? effectInfo? → return if missing (stale button safety)
+  ├── Guard: effectInfo? → return if missing (stale button safety)
   └── For each targetedToken:
-       ├── effectsAPI.removeEffectOnToken(token.id, effectName)
-       ├── effectsAPI.buildDefault(name, icon)
-       ├── Set origin, duration (isTemporary, seconds)
+       ├── buildEffect({name, icon, origin, seconds})
        ├── For each change:
        │    └── handleDynamicChanges()
        │         ├── If unlockable effect: override change.value with user value
        │         ├── Enlarge/Reduce: compute ±1 or ±half based on current token dims
        │         └── Return modified change object
-       ├── effectsAPI.addEffectOnToken(token.id, effectName, effect)
+       ├── addEffect(token.actor, effectName, effect)
+       │    └── Removes any existing effect with the same name first
        └── Special: Aid → token.actor.applyDamage(-value) (heal on apply)
 ```
 
@@ -140,7 +138,7 @@ requestSave(combatantId, formula, save, effectName, timestamp, removeOnSave, hal
 
 Save Success (.mae-save-success click):
   ├── combatant/actor null guard
-  ├── removeEffect? → effectsAPI.removeEffectOnToken
+  ├── removeOnSave? → removeEffect(actor, effectName)
   ├── halfDamage? → applyDamage(halfDamage=true, direct=true)
   ├── handleResolvedSaveRequest(timestamp)
   └── delete chat message
@@ -191,6 +189,6 @@ resetCombatState() — exported from effects.js
 
 - try/catch on all `new Roll(formula).evaluate()` calls — invalid formulas log to console and return early
 - All handlers guard on null combatant/actor before accessing properties
-- `effectsAPI` readiness guards in all entry points (updateCombat, handleCommand, applyEffectToAllTargets)
-- Input validation: stale button effectId → no-op via `if (!effectInfo) return`
+- Native helper guards: `addEffect`/`removeEffect` no-op for missing actors or embedded-document support
+- Input validation: stale button effectId → no-op via `hasEffect()`
 - XSS prevention: `escapeHtml()` from `utils.js` escapes `& < > " '` in chat descriptions, flavors, and HTML attributes

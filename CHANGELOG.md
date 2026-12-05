@@ -4,6 +4,26 @@ All notable changes to this module are documented here.
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and the project follows semantic versioning for the module manifest.
 
+## [0.6.0] - 2026-12-05
+
+### Changed
+
+- Removed the hard dependency on `active-effect-manager-lib`. Effects are now
+  created, replaced, and removed with Foundry's native `ActiveEffect` API in
+  `src/active-effects.js`.
+- Removed the hard dependency on `smarttarget`. The module already tracked
+  Foundry's native `targetToken` hook, so Smart Target remains compatible and
+  recommended for alt-click/sticky targeting, but it is no longer required.
+- Removed the unused `bettercombatdamage` dependency. Damage is applied through
+  the system's native `actor.applyDamage(...)`.
+- Effects keep the same names, changes, and durations, so existing actors and
+  macros continue to work.
+
+### Notes
+
+- As before, a player can only create/remove effects on actors they own. The chat
+  Apply Effect button lets each player apply an effect to their own token.
+
 ## [0.5.10] - 2026-12-05
 
 ### Fixed

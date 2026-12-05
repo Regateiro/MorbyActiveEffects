@@ -1,4 +1,4 @@
-import { effectsAPI } from "./morby-active-effects.js";
+import { removeEffect } from "./active-effects.js";
 import { escapeHtml } from "./utils.js";
 
 /** Pending triggers (keyed by timestamp) awaiting save resolution before firing */
@@ -79,8 +79,8 @@ const TURN_START_EFFECTS = [
  */
 const TURN_END_EFFECTS = [
     { flag: "idinsinuation", handler: async (c, _a, v) => { await requestSave(c._id, "WIS", "Id Insinuation", { formula: v, damageType: "psychic" }); } },
-    { flag: "acidarrow", handler: async (c, _a, v) => { await applyDamage(c._id, v, "Melf's Acid Arrow", false, false, "acid"); await effectsAPI.removeEffectOnToken(c.tokenId, "Melf's Acid Arrow"); } },
-    { flag: "vsphere", handler: async (c, _a, v) => { await applyDamage(c._id, v, "Vitriolic Sphere", false, false, "acid"); await effectsAPI.removeEffectOnToken(c.tokenId, "Vitriolic Sphere"); } },
+    { flag: "acidarrow", handler: async (c, a, v) => { await applyDamage(c._id, v, "Melf's Acid Arrow", false, false, "acid"); await removeEffect(a, "Melf's Acid Arrow"); } },
+    { flag: "vsphere", handler: async (c, a, v) => { await applyDamage(c._id, v, "Vitriolic Sphere", false, false, "acid"); await removeEffect(a, "Vitriolic Sphere"); } },
     { flag: "lacerated", handler: async (c) => { await requestSave(c._id, "CON", "Lacerated", {}); } },
     { flag: "gashed", handler: async (c) => { await requestSave(c._id, "CON", "Gashed", {}); } },
     { flag: "acid", handler: async (c) => { await requestSave(c._id, "DEX", "Acid", {}); } },
@@ -128,7 +128,7 @@ export async function handleTurnStartEffects(combat) {
         const doRegen = async () => {
             await applyHP(combatant._id, false, flags.regenerate, "Regenerate", saveRequests > 0);
             if (flags?.lacerated !== undefined) {
-                await effectsAPI.removeEffectOnToken(combatant.tokenId, "Lacerated");
+                await removeEffect(actor, "Lacerated");
             }
         };
         if (saveRequests == 0) {

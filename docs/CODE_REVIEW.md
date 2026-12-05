@@ -3,6 +3,9 @@
 Review date: 2026-12-05
 Scope: `src/`, `tests/`, `Makefile`, `package.json`, `module.json`, `README.md`
 
+> Follow-up: version 0.6.0 also removed the `active-effect-manager-lib` and
+> Smart Target hard dependencies. See [`DEPENDENCY_REMOVAL.md`](DEPENDENCY_REMOVAL.md).
+
 ## Method
 
 1. Read every source and test file.

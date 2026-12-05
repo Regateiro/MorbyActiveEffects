@@ -1,19 +1,11 @@
+import { removeEffect } from "./active-effects.js";
 import { applyEffectFromButton, cm_register } from "./chat-commands.js";
 import { applyDamage, getCombatant, handleResolvedSaveRequest, handleTurnEndEffects, handleTurnStartEffects, isTurnChange, resetCombatState } from "./effects.js";
 
-/** Active-effect-manager-lib API, set once on ready */
-export let effectsAPI = null;
 /** Map of tokenId → Token for the current user's targets */
 export const targetedTokens = {};
 
 Hooks.once("ready", () => {
-    const aemLib = game.modules.get("active-effect-manager-lib");
-    if (!aemLib?.api) {
-        console.error("Morby Active Effects | active-effect-manager-lib module not found or inactive");
-        return;
-    }
-    effectsAPI = aemLib.api;
-
     // Ensure all owned actors have the mae flags object initialized
     game.actors.filter((actor) => actor.isOwner)
         .filter((actor) => !actor.flags?.mae)
@@ -32,19 +24,18 @@ Hooks.once("ready", () => {
             await actor.rollAbilitySave(abilityId.toLowerCase());
         })
         .on(`click${ns}`, '.mae-save-success', async function () {
-            if (!effectsAPI) return;
-            const { combatant } = getCombatant($(this).data('combatant-id'));
+            const { combatant, actor } = getCombatant($(this).data('combatant-id'));
             if (!combatant) return;
             const formula = $(this).data('effect-formula');
             const effectName = $(this).data('effect-name');
-            const removeEffect = Boolean($(this).data('remove'));
+            const removeOnSave = Boolean($(this).data('remove'));
             const halfDamage = Boolean($(this).data('half-damage'));
             const timestamp = $(this).data('timestamp');
             const damageType = $(this).data('damage-type') || null;
 
             // Remove the effect if the save removes it
-            if (removeEffect) {
-                await effectsAPI.removeEffectOnToken(combatant.tokenId, effectName);
+            if (removeOnSave) {
+                await removeEffect(actor, effectName);
             };
             // Apply half damage if the effect deals half on a successful save
             if (halfDamage) {
@@ -90,7 +81,7 @@ Hooks.on("dnd5e.preRollInitiative", (actor, roll) => {
  * Both accumulate damage in a per-combatant map that is flushed at the end of each phase.
  */
 Hooks.on("updateCombat", (combat, changed) => {
-    if(!game.user.isGM || !effectsAPI) return;
+    if(!game.user.isGM) return;
     // Combat documents also update when combatants change (initiative, defeated,
     // etc.). Only process effects when the turn or round actually advances.
     if (!isTurnChange(changed)) return;
