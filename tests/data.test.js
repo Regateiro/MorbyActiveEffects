@@ -150,3 +150,58 @@ describe("EFFECTS auto-generation", () => {
         expect(EFFECTS.enlarge).not.toBe(EFFECTS.reduce);
     });
 });
+
+describe("bonus change keys", () => {
+    const attackTypes = ["mwak", "rwak", "msak", "rsak"];
+    const weaponAttacks = ["mwak", "rwak"];
+    const uniqueEffects = () => [...new Set(Object.values(EFFECTS))];
+
+    it("applies all-attack bonuses to every attack type explicitly", () => {
+        for (const id of ["bless", "bane", "synaptic-static"]) {
+            const keys = EFFECTS[id].changes
+                .map((change) => change.key)
+                .filter((key) => key.endsWith(".attack"));
+            expect(keys.sort()).toEqual(attackTypes.map((type) => `system.bonuses.${type}.attack`).sort());
+        }
+    });
+
+    it("applies weapon damage bonuses to melee and ranged weapon attacks only", () => {
+        for (const id of ["divine-favor", "enlarge", "reduce"]) {
+            const keys = EFFECTS[id].changes
+                .map((change) => change.key)
+                .filter((key) => key.startsWith("system.bonuses.") && key.endsWith(".damage"));
+            expect(keys.sort()).toEqual(weaponAttacks.map((type) => `system.bonuses.${type}.damage`).sort());
+        }
+    });
+
+    it("does not rely on non-canonical shorthand keys", () => {
+        for (const info of uniqueEffects()) {
+            for (const change of info.changes) {
+                expect(change.key).not.toBe("system.bonuses.All-Attacks");
+                expect(change.key).not.toBe("system.bonuses.weapon.damage");
+            }
+        }
+    });
+
+    it("stores initiative bonuses in the module flag with a leading +", () => {
+        for (const id of ["gift-of-alacrity", "initiative-bonus"]) {
+            const keys = EFFECTS[id].changes.map((change) => change.key);
+            expect(keys).toContain("flags.mae.initBonus");
+
+            for (const change of EFFECTS[id].changes) {
+                if (change.key !== "flags.mae.initBonus") continue;
+                expect(change.mode).toBe(2);
+                expect(change.value.startsWith("+")).toBe(true);
+                expect(change.value).toBe("+1d8");
+            }
+        }
+    });
+
+    it("does not write initiative bonuses to the system init.bonus path", () => {
+        for (const info of uniqueEffects()) {
+            for (const change of info.changes) {
+                expect(change.key).not.toBe("system.attributes.init.bonus");
+            }
+        }
+    });
+});

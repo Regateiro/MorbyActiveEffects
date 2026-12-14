@@ -67,12 +67,18 @@ export function setCombatCombatant(combatantStub, position = "current") {
 }
 
 /**
- * Populate game.actors.tokens so actor lookups work.
- * @param {string} tokenId
+ * Make actor lookups work for a combatant.
+ *
+ * `getCombatant` resolves actors through `Combatant#actor` first, falling back to
+ * `game.actors.get(combatant.actorId)`. Stub both paths: attach the actor to the
+ * combatant when one is supplied and make `game.actors.get` return it by id.
+ * @param {Object|string} combatant Combatant stub, or a token id for legacy callers
  * @param {Object} actorStub
  */
-export function setActorForToken(tokenId, actorStub) {
-    game.actors.tokens[tokenId] = actorStub;
+export function setActorForToken(combatant, actorStub) {
+    if (combatant && typeof combatant === "object") {
+        combatant.actor = actorStub;
+    }
     game.actors.get = vi.fn((id) => (id === actorStub.id ? actorStub : null));
 }
 
@@ -93,7 +99,7 @@ export function effectInfo(overrides = {}) {
  */
 export function changeObj(overrides = {}) {
     return {
-        key: "system.bonuses.All-Attacks",
+        key: "system.bonuses.mwak.attack",
         value: "1d4",
         mode: 2,
         ...overrides,

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // Test the real native helpers instead of the command-level mock in setup.js.
 vi.unmock("../src/active-effects.js");
 
-import { addEffect, buildDuration, buildEffect, removeEffect } from "../src/active-effects.js";
+import { addEffect, buildDuration, buildEffect, EFFECT_MODE, removeEffect } from "../src/active-effects.js";
 
 /** Build an actor stub with an in-memory effects collection. */
 function makeActor(effects = []) {
@@ -72,7 +72,7 @@ describe("buildEffect", () => {
             icon: "icons/bless.svg",
             origin: "Actor.a1",
             seconds: 60,
-            changes: [{ key: "system.bonuses.All-Attacks", value: "+1d4", mode: 2 }],
+            changes: [{ key: "system.bonuses.mwak.attack", value: "+1d4", mode: 2 }],
         });
 
         expect(effect).toEqual(expect.objectContaining({
@@ -85,7 +85,7 @@ describe("buildEffect", () => {
             flags: {},
         }));
         expect(effect.changes).toEqual([
-            { key: "system.bonuses.All-Attacks", value: "+1d4", mode: 2 },
+            { key: "system.bonuses.mwak.attack", value: "+1d4", mode: 2 },
         ]);
     });
 
@@ -138,23 +138,38 @@ describe("removeEffect", () => {
         await expect(removeEffect({}, "Bless")).resolves.toEqual([]);
     });
 
-    it("supports an embedded collection with contents", async () => {
+    it("supports any iterable effects collection", async () => {
         const actor = makeActor();
-        actor.effects = { contents: [{ id: "e1", label: "Bless" }] };
+        actor.effects = new Set([{ id: "e1", label: "Bless" }]);
 
         await removeEffect(actor, "Bless");
 
         expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith("ActiveEffect", ["e1"]);
     });
 
-    it("supports a collection with values()", async () => {
+    it("supports a generator-backed effects collection", async () => {
         const actor = makeActor();
         const effects = [{ id: "e1", label: "Bless" }];
-        actor.effects = { values: () => effects.values() };
+        actor.effects = { [Symbol.iterator]: function* () { yield* effects; } };
 
         await removeEffect(actor, "Bless");
 
         expect(actor.deleteEmbeddedDocuments).toHaveBeenCalledWith("ActiveEffect", ["e1"]);
+    });
+});
+
+/* ---------- EFFECT_MODE ---------- */
+
+describe("EFFECT_MODE", () => {
+    it("falls back to Foundry v10 modes when CONST is unavailable", () => {
+        expect(EFFECT_MODE).toEqual({
+            CUSTOM: 0,
+            MULTIPLY: 1,
+            ADD: 2,
+            DOWNGRADE: 3,
+            UPGRADE: 4,
+            OVERRIDE: 5,
+        });
     });
 });
 

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
     applyDamage,
     applyHP,
+    getCombatant,
     handleRealityBreak,
     handleConfusion,
     handleResolvedSaveRequest,
@@ -20,7 +21,7 @@ describe("applyDamage", () => {
         const c = mockCombatant(combatantOverrides);
         const a = mockActor({ id: c.actorId });
         setCombatCombatant(c, "current");
-        setActorForToken(c.tokenId, a);
+        setActorForToken(c, a);
         return { c, a };
     }
 
@@ -90,7 +91,7 @@ describe("applyDamage damage-type traits", () => {
         const a = mockActor({ id: c.actorId });
         a.system.traits = traits;
         setCombatCombatant(c, "current");
-        setActorForToken(c.tokenId, a);
+        setActorForToken(c, a);
         return { c, a };
     }
 
@@ -137,7 +138,7 @@ describe("applyHP", () => {
         const c = mockCombatant(combatantOverrides);
         const a = mockActor({ id: c.actorId });
         setCombatCombatant(c, "current");
-        setActorForToken(c.tokenId, a);
+        setActorForToken(c, a);
         return { c, a };
     }
 
@@ -220,7 +221,7 @@ describe("handleRealityBreak", () => {
         const c = mockCombatant();
         const a = mockActor({ id: c.actorId });
         setCombatCombatant(c, "current");
-        setActorForToken(c.tokenId, a);
+        setActorForToken(c, a);
         return { c, a };
     }
 
@@ -362,7 +363,7 @@ describe("handleResolvedSaveRequest", () => {
         const a = mockActor({ id: c.actorId });
         a.flags = { mae: { searingsmite: "1d6", regenerate: "10" } };
         setCombatCombatant(c, "current");
-        setActorForToken(c.tokenId, a);
+        setActorForToken(c, a);
 
         // Searing Smite requests a save (-> one pending), Regenerate is deferred
         // Since roll total is irrelevant for requestSave, set to any value
@@ -390,7 +391,7 @@ describe("handleResolvedSaveRequest", () => {
         const a = mockActor({ id: c.actorId });
         a.flags = { mae: { searingsmite: "1d6", regenerate: "10" } };
         setCombatCombatant(c, "current");
-        setActorForToken(c.tokenId, a);
+        setActorForToken(c, a);
 
         setRollTotal(10);
         await handleTurnStartEffects(game.combat);
@@ -411,7 +412,7 @@ describe("handleResolvedSaveRequest", () => {
         const a = mockActor({ id: c.actorId });
         a.flags = { mae: { searingsmite: "1d6", regenerate: "10" } };
         setCombatCombatant(c, "current");
-        setActorForToken(c.tokenId, a);
+        setActorForToken(c, a);
 
         setRollTotal(10);
         await handleTurnStartEffects(game.combat);
@@ -436,7 +437,7 @@ describe("resetCombatState", () => {
         const c = mockCombatant();
         const a = mockActor({ id: c.actorId });
         setCombatCombatant(c, "current");
-        setActorForToken(c.tokenId, a);
+        setActorForToken(c, a);
 
         // Apply damage via accumulator
         setRollTotal(10);
@@ -461,7 +462,7 @@ describe("handleTurnStartEffects", () => {
         const a = mockActor({ id: c.actorId });
         a.flags = { mae: flagOverrides };
         setCombatCombatant(c, "current");
-        setActorForToken(c.tokenId, a);
+        setActorForToken(c, a);
         return { c, a };
     }
 
@@ -577,7 +578,7 @@ describe("handleTurnEndEffects", () => {
         const a = mockActor({ id: c.actorId });
         a.flags = { mae: flagOverrides };
         setCombatCombatant(c, "previous");
-        setActorForToken(c.tokenId, a);
+        setActorForToken(c, a);
         return { c, a };
     }
 
@@ -692,13 +693,49 @@ describe("handleTurnEndEffects", () => {
         const a = mockActor({ id: c.actorId });
         a.flags = { mae: { idinsinuation: "2d6" } };
         setCombatCombatant(c, "previous");
-        setActorForToken(c.tokenId, a);
+        setActorForToken(c, a);
 
         await handleTurnEndEffects(game.combat);
 
         const content = ChatMessage.create.mock.calls[0][0].content;
         expect(content).toContain("&lt;b&gt;Evil&lt;/b&gt;");
         expect(content).not.toContain("<b>Evil");
+    });
+});
+
+/* ---------- getCombatant ---------- */
+
+describe("getCombatant", () => {
+    it("prefers the combatant's canonical actor", () => {
+        const canonical = mockActor({ id: "canonical" });
+        const c = mockCombatant({ actor: canonical });
+        setCombatCombatant(c, "current");
+        game.actors.get = vi.fn(() => mockActor({ id: "fallback" }));
+
+        expect(getCombatant(c._id)).toEqual({ combatant: c, actor: canonical });
+    });
+
+    it("falls back to game.actors.get when the combatant has no actor", () => {
+        const fallback = mockActor({ id: "actor1" });
+        const c = mockCombatant();
+        setCombatCombatant(c, "current");
+        game.actors.get = vi.fn((id) => (id === c.actorId ? fallback : null));
+
+        expect(getCombatant(c._id)).toEqual({ combatant: c, actor: fallback });
+    });
+
+    it("returns a null actor when neither source resolves one", () => {
+        const c = mockCombatant();
+        setCombatCombatant(c, "current");
+        game.actors.get = vi.fn(() => undefined);
+
+        expect(getCombatant(c._id)).toEqual({ combatant: c, actor: null });
+    });
+
+    it("returns nulls when the combatant does not exist", () => {
+        game.combat = { combatants: { get: vi.fn(() => null) } };
+
+        expect(getCombatant("missing")).toEqual({ combatant: null, actor: null });
     });
 });
 

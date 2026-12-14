@@ -134,9 +134,68 @@ describe("handleDynamicChanges", () => {
     it("changes unrelated keys are not modified for reduce/enlarge", async () => {
         const info = effectInfo({ id: "reduce" });
         const token = mockToken({ document: { height: 3, width: 3 } });
-        const change = changeObj({ key: "system.bonuses.weapon.damage", value: "-1d4" });
+        const change = changeObj({ key: "system.bonuses.mwak.damage", value: "-1d4" });
         const result = await handleDynamicChanges(info, token, change, "");
         expect(result.value).toBe("-1d4");
+    });
+
+    describe("initiative bonus value normalisation", () => {
+        const initInfo = effectInfo({ id: "initiative-bonus", locked: false });
+        const initChange = (value = "+1d8") =>
+            changeObj({ key: "flags.mae.initBonus", value });
+
+        it("prefixes a bare user value with +", async () => {
+            const result = await handleDynamicChanges(initInfo, mockToken(), initChange(), "5");
+            expect(result.value).toBe("+5");
+        });
+
+        it("prefixes a bare dice formula with +", async () => {
+            const result = await handleDynamicChanges(initInfo, mockToken(), initChange(), "1d8");
+            expect(result.value).toBe("+1d8");
+        });
+
+        it("keeps an explicit + or - sign", async () => {
+            const plus = await handleDynamicChanges(initInfo, mockToken(), initChange(), "+2d4");
+            const minus = await handleDynamicChanges(initInfo, mockToken(), initChange(), "-1");
+            expect(plus.value).toBe("+2d4");
+            expect(minus.value).toBe("-1");
+        });
+
+        it("prefixes @ roll-data lookups with +", async () => {
+            const result = await handleDynamicChanges(
+                initInfo,
+                mockToken(),
+                initChange(),
+                "@abilities.dex.mod",
+            );
+            expect(result.value).toBe("+@abilities.dex.mod");
+        });
+
+        it("trims whitespace before normalising", async () => {
+            const result = await handleDynamicChanges(initInfo, mockToken(), initChange(), " 1d8 ");
+            expect(result.value).toBe("+1d8");
+        });
+
+        it("normalises the default value when no user value is supplied", async () => {
+            const result = await handleDynamicChanges(
+                initInfo,
+                mockToken(),
+                initChange("1d8"),
+                "",
+            );
+            expect(result.value).toBe("+1d8");
+        });
+
+        it("leaves the locked default value signed", async () => {
+            const locked = effectInfo({ id: "gift-of-alacrity", locked: true });
+            const result = await handleDynamicChanges(
+                locked,
+                mockToken(),
+                initChange(),
+                "ignored",
+            );
+            expect(result.value).toBe("+1d8");
+        });
     });
 });
 

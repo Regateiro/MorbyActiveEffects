@@ -66,6 +66,7 @@ const freshGame = () => ({
         get: vi.fn().mockReturnValue(null),
     },
     combat: null,
+    scenes: [],
     time: { worldTime: 0 },
     actors: {
         tokens: {},
