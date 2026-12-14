@@ -5,11 +5,60 @@ import { applyDamage, getCombatant, handleResolvedSaveRequest, handleTurnEndEffe
 /** Map of tokenId → Token for the current user's targets */
 export const targetedTokens = {};
 
+/**
+ * Append the module's initiative bonus to the initiative formula at roll time.
+ *
+ * The bonus is stored in `flags.mae.initBonus` rather than
+ * `system.attributes.init.bonus` because DAE treats the latter as a numeric
+ * effect field: it evaluates or coerces dice formulas during data preparation,
+ * which silently breaks the bonus. Wrapping `getInitiativeRoll` covers every
+ * roll path (sheet, combat tracker "Roll All", per-combatant, macros) and keeps
+ * the dice expression live for each roll, with or without DAE.
+ */
+Hooks.once("init", () => {
+    const proto = globalThis.CONFIG?.Actor?.documentClass?.prototype;
+    if (!proto?.getInitiativeRoll || proto._maeInitiativePatched) return;
+
+    const original = proto.getInitiativeRoll;
+    proto.getInitiativeRoll = function(...args) {
+        // When a cached roll exists, the original returns a clone of it. That cached roll was
+        // produced by this wrapper, so its formula already contains the bonus. Appending again
+        // would double it on sheet/tracker rolls.
+        const cached = this._cachedInitiativeRoll;
+        const roll = original.apply(this, args);
+        if (!roll || cached) return roll;
+
+        const bonus = this.flags?.mae?.initBonus;
+        if (bonus === undefined || bonus === null || bonus === "") return roll;
+
+        // The stored value is signed for stacking; the wrapper supplies its own "+".
+        const expression = String(bonus).trim().replace(/^\+/, "");
+        if (!expression) return roll;
+
+        const originalTerms = roll.terms;
+        const originalFormula = roll._formula;
+        try {
+            const extra = Roll.parse(`+ (${expression})`, roll.data);
+            roll.terms = originalTerms.concat(extra);
+            roll._formula = Roll.getFormula(roll.terms);
+        } catch (err) {
+            roll.terms = originalTerms;
+            roll._formula = originalFormula;
+            console.warn("Morby Active Effects | invalid initiative bonus formula", bonus, err);
+        }
+        return roll;
+    };
+    proto._maeInitiativePatched = true;
+});
+
 Hooks.once("ready", () => {
     // Ensure all owned actors have the mae flags object initialized
     game.actors.filter((actor) => actor.isOwner)
         .filter((actor) => !actor.flags?.mae)
         .forEach((actor) => actor.update({"flags.mae": {}}));
+
+    // Initiative bonuses created by older versions already live in flags.mae.initBonus,
+    // so no migration is needed for them.
 
     // Namespaced jQuery events — .off(ns) on re-init prevents handler accumulation on hot-reload
     const ns = '.mae';
@@ -65,15 +114,6 @@ Hooks.once("ready", () => {
 
 Hooks.on("chatCommandsReady", commands => {
     cm_register(commands);
-});
-
-/** Append any active initBonus to the initiative roll formula */
-Hooks.on("dnd5e.preRollInitiative", (actor, roll) => {
-    if(actor?.isOwner) {
-        if(actor.flags?.mae?.initBonus) {
-            roll._formula += (" + " + actor.flags.mae.initBonus);
-        };
-    };
 });
 
 /**

@@ -1,6 +1,7 @@
 import { addEffect, buildEffect, removeEffect } from "./active-effects.js";
 import { EFFECTS } from "./effect-data.js";
 import { targetedTokens } from "./morby-active-effects.js";
+import { normalizeInitiativeBonus } from "./utils.js";
 
 /** Valid saving throw abilities, as accepted by the /mae dot command */
 const SAVE_ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
@@ -165,6 +166,12 @@ export async function handleDynamicChanges(effectInfo, token, change, value, sav
     // Unlocked effects accept the user-supplied value; locked effects keep their default
     } else if (!effectInfo.locked) {
         change.value = value || change.value;
+    };
+
+    // Initiative bonuses concatenate as formula strings, so a bare user value
+    // (e.g. "5" or "1d8") needs a sign to stay valid when effects stack.
+    if (change.key === "system.attributes.init.bonus" || change.key === "flags.mae.initBonus") {
+        change.value = normalizeInitiativeBonus(change.value);
     };
 
     switch (effectInfo.id) {
