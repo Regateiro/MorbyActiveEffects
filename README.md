@@ -24,11 +24,11 @@ The list of supported effects/conditions is shown in the table below.
 | Ensnaring Strike     | +X damage at the start of turn                  | Yes (1d6)              | /mae ensnaring-strike \<X\>    | es                |
 | Gift of Alacrity     | +1d8 to initiative rolls                        | No                     | /mae gift-of-alacrity          | goa               |
 | Greater Malison      | -1d8 to saving throws                           | No                     | /mae greater-malison           | gm                |
-| Guidance             | +1d4 to skill checks                            | No                     | /mae guidance                  |                   |
+| Guidance             | +1d4 to ability checks                          | No                     | /mae guidance                  |                   |
 | Heroism              | X temp HP at the start of turn                  | Yes (0)                | /mae heroism \<X\>             |                   |
 | Id Insinuation       | +2d6 damage at the end of turn                 | No                     | /mae id-insinuation            | ii                |
 | Immolation           | +6d6 damage at the end of turn on failed save   | No                     | /mae immolation                | im                |
-| Initiative Bonus     | +X to the next initiative roll                  | Yes (1d8)              | /mae initiative-bonus \<X\>    | init-bonus, ib    |
+| Initiative Bonus     | +X to initiative rolls                          | Yes (1d8)              | /mae initiative-bonus \<X\>    | init-bonus, ib    |
 | Killing Winds        | +4d12 damage at the end of turn on failed save  | No                     | /mae killing-winds             | kw                |
 | Lacerated            | +X damage at the start of turn                  | Yes (0)                | /mae lacerated  \<X\>          | lace              |
 | Melf's Acid Arrow    | +X damage at the end of turn                    | Yes (2d4)              | /mae melfs-acid-arrow \<X\>    | acid-arrow, maa   |
@@ -46,6 +46,16 @@ The list of supported effects/conditions is shown in the table below.
 To use one of the effects in the table, just target the tokens that you wish to apply the effect to and write the command in chat as shown. If the command includes an  `<X>`, replace it with the value you wish the effect to use. For example, if you wish to apply an Heroism effect that gives 4 temporary HP each turn, you need to target the tokens and write `/mae heroism 4` into the chat. If the `<X>` value is not provided, the default value will be used instead.
 
 For effects with large names, such as Id Insinuation, you may use an alias instead of the name, i.e. `/mae ii <X>`.
+
+Bonuses are written directly to the system's canonical ActiveEffect paths (for
+example `system.bonuses.mwak.attack`). Initiative bonuses are stored in a module
+flag and appended to the roll formula when initiative is rolled, so Dynamic
+Active Effects (DAE) is not required and cannot coerce the dice expression.
+
+Because `system.bonuses.abilities.check` also feeds initiative, Guidance and
+Synaptic Static affect initiative rolls as well as ability checks. Dice-based
+initiative bonuses apply correctly to the roll itself, but they are not shown in
+`init.total` or the sheet's initiative badge (those use a deterministic preview).
 
 ### Generic Damage Over Time
 

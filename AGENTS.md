@@ -11,6 +11,7 @@ make coverage      # Run Vitest with coverage
 make check         # lint + tests
 make compress      # Build module.zip from src/
 make install      # Install to ~/.local/share/FoundryVTT/Data/modules/
+make release       # Tag the current commit from src/module.json and push it (CI publishes the release)
 ```
 
 ## Architecture
@@ -19,7 +20,11 @@ make install      # Install to ~/.local/share/FoundryVTT/Data/modules/
 - Dependencies: _chatcommands, ATL
 - Optional/recommended: Smart Target (targeting UX only; native targeting is used in code)
 - System: dnd5e >= 2.4.4
-- FoundryVTT: >= 10.291
+- FoundryVTT: >= 10.303
+- No external key expansion for attack/damage bonuses: canonical dnd5e keys
+  (`system.bonuses.*`) are written directly as ActiveEffect changes. Initiative
+  bonuses use `flags.mae.initBonus` and are appended at roll time, because DAE
+  classifies `system.attributes.init.bonus` as numeric and breaks dice formulas.
 
 ## Code Flow
 
@@ -159,7 +164,31 @@ handleResolvedSaveRequest(timestamp):
 ```
 Hooks.on("targetToken") → targetedTokens[token.id] = token (add/remove)
 
-Hooks.on("dnd5e.preRollInitiative") → roll._formula += flags.mae.initBonus
+Gift of Alacrity / Initiative Bonus → ActiveEffect change on
+  flags.mae.initBonus (ADD, value "+1d8").
+  A wrapper around Actor5e#getInitiativeRoll appends the flag formula to the
+  roll terms on every path (actor sheet, combat tracker "Roll All",
+  per-combatant rolls, macros), with or without DAE.
+  Every value is sign-prefixed, including `@` lookups
+  ("2" + "@abilities.dex.mod" → "2+@abilities.dex.mod").
+
+Why not system.attributes.init.bonus: DAE classifies that path as a numeric
+effect field and evaluates/coerces dice formulas during data preparation, so
+"+1d8" was lost. Effects created by earlier module versions already store the
+bonus in flags.mae.initBonus, so they work with the wrapper without migration.
+
+No dnd5e.preRollInitiative hook is used. In this fork that hook fires for
+actor-sheet rolls and the combat tracker's per-combatant dice button
+(module/applications/combat/combat-tracker.mjs → rollInitiativeDialog), but
+NOT for combat tracker "Roll All" / Combat#rollInitiative or macro/API calls,
+and it relied on the private Roll._formula field.
+
+Behavioural notes:
+  - `init.total` and the sheet initiative badge use `simplifyBonus`, which
+    returns 0 for non-deterministic formulas. Dice bonuses therefore do not
+    appear in that preview; the actual initiative roll is correct.
+  - `system.bonuses.abilities.check` also feeds initiative, so Guidance and
+    Synaptic Static affect initiative rolls as well as ability checks.
 ```
 
 ### 8. Data Layer (`effect-data.js`)
@@ -167,6 +196,14 @@ Hooks.on("dnd5e.preRollInitiative") → roll._formula += flags.mae.initBonus
 _EFFECT_INFO: 30 effect definitions (id, name, icon, commands, changes[], locked, seconds, help, toChatMessage)
   ├── changes: [{key: dnd5e/ATL/flag path, value: formula, mode: ADD|UPGRADE|OVERRIDE}]
   │   ├── dnd5e paths → system.bonuses.*, system.attributes.*
+  │   │   NOTE: initiative bonuses use flags.mae.initBonus with a leading "+";
+  │   │   the getInitiativeRoll wrapper appends it at roll time (not an
+  │   │   init.bonus AE change, which DAE coerces to a number).
+  │   │   NOTE: attack/damage bonuses are written per action type
+  │   │   (mwak/rwak/msak/rsak). dnd5e itself never reads
+  │   │   `system.bonuses.All-Attacks` or `system.bonuses.weapon.damage`;
+  │   │   the module no longer relies on any external key expansion
+  │   │   (tests/data.test.js enforces this).
   │   ├── ATL paths → ATL.width, ATL.height (token sizing)
   │   └── Flag paths → flags.mae.* (custom tracking for turn-processing)
   ├── locked: true = fixed value, false = accepts user override
