@@ -40,7 +40,10 @@ const _EFFECT_INFO = {
         icon: "icons/svg/cowled.svg",
         commands: "bane",
         changes: [
-            {key: "system.bonuses.All-Attacks", value: "-1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.mwak.attack", value: "-1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.rwak.attack", value: "-1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.msak.attack", value: "-1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.rsak.attack", value: "-1d4", mode: EFFECT_MODE.ADD},
             {key: "system.bonuses.abilities.save", value: "-1d4", mode: EFFECT_MODE.ADD}
         ],
         locked: true,
@@ -63,7 +66,10 @@ const _EFFECT_INFO = {
         icon: "icons/svg/angel.svg",
         commands: "bless",
         changes: [
-            {key: "system.bonuses.All-Attacks", value: "+1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.mwak.attack", value: "+1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.rwak.attack", value: "+1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.msak.attack", value: "+1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.rsak.attack", value: "+1d4", mode: EFFECT_MODE.ADD},
             {key: "system.bonuses.abilities.save", value: "+1d4", mode: EFFECT_MODE.ADD}
         ],
         locked: true,
@@ -128,7 +134,10 @@ const _EFFECT_INFO = {
         name: "Divine Favor",
         icon: "icons/magic/fire/dagger-rune-enchant-blue-gray.webp",
         commands: "divine-favor | df",
-        changes: [{key: "system.bonuses.weapon.damage", value: "+1d4", mode: EFFECT_MODE.ADD}],
+        changes: [
+            {key: "system.bonuses.mwak.damage", value: "+1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.rwak.damage", value: "+1d4", mode: EFFECT_MODE.ADD}
+        ],
         locked: true,
         seconds: 60,
         toChatMessage: function () { return _toChatMessage("divine-favor", "empowered, enhancing weapon attacks with an extra 1d4 radiant damage"); }
@@ -141,7 +150,8 @@ const _EFFECT_INFO = {
         changes: [
             {key: "ATL.width", value: null, mode: EFFECT_MODE.ADD},
             {key: "ATL.height", value: null, mode: EFFECT_MODE.ADD},
-            {key: "system.bonuses.weapon.damage", value: "+1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.mwak.damage", value: "+1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.rwak.damage", value: "+1d4", mode: EFFECT_MODE.ADD},
         ],
         locked: true,
         seconds: 60,
@@ -174,7 +184,7 @@ const _EFFECT_INFO = {
         name: "Gift of Alacrity",
         icon: "icons/skills/movement/figure-running-gray.webp",
         commands: "gift-of-alacrity | goa",
-        changes: [{key: "flags.mae.initBonus", value: "1d8", mode: EFFECT_MODE.ADD}],
+        changes: [{key: "flags.mae.initBonus", value: "+1d8", mode: EFFECT_MODE.ADD}],
         locked: true,
         seconds: 60*60*8,
         toChatMessage: function () { return _toChatMessage("gift-of-alacrity", "gifted with alacrity, granting a 1d8 bonus to initiative"); }
@@ -200,7 +210,7 @@ const _EFFECT_INFO = {
         changes: [{key: "system.bonuses.abilities.check", value: "+1d4", mode: EFFECT_MODE.ADD}],
         locked: true,
         seconds: 60,
-        toChatMessage: function () { return _toChatMessage("guidance", "guided, gaining a 1d4 to skill checks"); }
+        toChatMessage: function () { return _toChatMessage("guidance", "guided, gaining a 1d4 to ability checks"); }
     },
     "heroism": {
         id: "heroism",
@@ -238,7 +248,7 @@ const _EFFECT_INFO = {
         name: "Initiative Bonus",
         icon: "icons/svg/upgrade.svg",
         commands: "initiative-bonus | init-bonus | ib",
-        changes: [{key: "flags.mae.initBonus", value: "1d8", mode: EFFECT_MODE.ADD}],
+        changes: [{key: "flags.mae.initBonus", value: "+1d8", mode: EFFECT_MODE.ADD}],
         locked: false,
         seconds: 60*60*8,
         help: ["Bonus to be applied to initiative. Defaults to 1d8."],
@@ -295,7 +305,8 @@ const _EFFECT_INFO = {
         changes: [
             {key: "ATL.width", value: null, mode: EFFECT_MODE.ADD},
             {key: "ATL.height", value: null, mode: EFFECT_MODE.ADD},
-            {key: "system.bonuses.weapon.damage", value: "-1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.mwak.damage", value: "-1d4", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.rwak.damage", value: "-1d4", mode: EFFECT_MODE.ADD},
         ],
         locked: true,
         seconds: 60,
@@ -343,7 +354,10 @@ const _EFFECT_INFO = {
         commands: "synaptic-static | ss",
         changes: [
             {key: "flags.mae.synapticstatic", value: "1", mode: EFFECT_MODE.ADD},
-            {key: "system.bonuses.All-Attacks", value: "-1d6", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.mwak.attack", value: "-1d6", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.rwak.attack", value: "-1d6", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.msak.attack", value: "-1d6", mode: EFFECT_MODE.ADD},
+            {key: "system.bonuses.rsak.attack", value: "-1d6", mode: EFFECT_MODE.ADD},
             {key: "system.bonuses.abilities.check", value: "-1d6", mode: EFFECT_MODE.ADD}
         ],
         locked: true,
