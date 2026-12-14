@@ -10,10 +10,10 @@
         }
     ],
     "url": "https://github.com/Regateiro/MorbyActiveEffects/tree/master",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "compatibility": {
-        "minimum": "10.291",
-        "verified": "10"
+        "minimum": "10.303",
+        "verified": "10.303"
     },
     "esmodules": [
         "./morby-active-effects.js"
@@ -24,7 +24,7 @@
                 "id": "dnd5e",
                 "compatibility": {
                     "minimum": "2.4.4",
-                    "verified": "2.4.4"
+                    "verified": "2.4.39"
                 }
             }
         ],

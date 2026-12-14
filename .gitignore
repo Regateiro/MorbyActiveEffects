@@ -1,4 +1,5 @@
 module.zip
+/module.json
 node_modules/
 coverage/
 .eslintcache
