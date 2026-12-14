@@ -6,8 +6,11 @@
  * removing effects by name.
  */
 
-/** Foundry v10 effect change modes. */
-export const EFFECT_MODE = {
+/**
+ * Foundry effect change modes, taken from the runtime constant when available.
+ * The literal fallback keeps unit tests (which have no Foundry globals) working.
+ */
+export const EFFECT_MODE = globalThis.CONST?.ACTIVE_EFFECT_MODES ?? {
     CUSTOM: 0,
     MULTIPLY: 1,
     ADD: 2,
@@ -35,12 +38,8 @@ function getEffectName(effect) {
  * @returns {ActiveEffect[]}
  */
 function getActorEffects(actor) {
-    const effects = actor?.effects;
-    if (!effects) return [];
-    if (Array.isArray(effects)) return effects;
-    if (Array.isArray(effects.contents)) return effects.contents;
-    if (typeof effects.values === "function") return Array.from(effects.values());
-    return [];
+    // Foundry's EmbeddedCollection is iterable, as are plain arrays and Sets.
+    return Array.from(actor?.effects ?? []);
 }
 
 /**

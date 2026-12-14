@@ -32,7 +32,9 @@ export function isTurnChange(changed) {
 export function getCombatant(combatantId) {
     const combatant = game.combat?.combatants?.get(combatantId);
     if (!combatant) return { combatant: null, actor: null };
-    const actor = game.actors.tokens[combatant.tokenId] || game.actors.get(combatant.actorId);
+    // Combatant#actor is canonical and also resolves unlinked-token synthetic
+    // actors when the GM is viewing another scene.
+    const actor = combatant.actor ?? game.actors.get(combatant.actorId) ?? null;
     return { combatant, actor };
 }
 
