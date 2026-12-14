@@ -1,0 +1,90 @@
+name: Release Creation
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Derive version from tag
+        id: version
+        run: |
+          if [[ "${{ github.ref_type }}" != "tag" ]]; then
+            echo "::error::A release must run from a tag, got ref type '${{ github.ref_type }}'."
+            exit 1
+          fi
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" != v* ]]; then
+            echo "::error::Release tags must use the v* convention (got '$TAG')."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify manifest version
+        run: |
+          MANIFEST_VERSION=$(node -p "require('./src/module.json').version")
+          TAG_VERSION="${{ steps.version.outputs.version }}"
+          if [[ "$MANIFEST_VERSION" != "$TAG_VERSION" ]]; then
+            echo "::error::src/module.json version ($MANIFEST_VERSION) does not match tag version ($TAG_VERSION)."
+            echo "Please fix this and push the tag again."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint and test
+        run: make check
+
+      - name: Build module.zip
+        run: make compress
+
+      # Write the release-only manifest at the repository root so the committed
+      # src/module.json keeps pointing at the "latest" release URLs.
+      - name: Build release manifest
+        env:
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const fs = require("node:fs");
+          const manifest = JSON.parse(fs.readFileSync("src/module.json", "utf8"));
+          manifest.manifest = `https://github.com/${process.env.REPOSITORY}/releases/latest/download/module.json`;
+          manifest.download = `https://github.com/${process.env.REPOSITORY}/releases/download/${process.env.TAG}/module.zip`;
+          fs.writeFileSync("module.json", `${JSON.stringify(manifest, null, 4)}\n`);
+          NODE
+
+      - name: Create release
+        uses: ncipollo/release-action@v1
+        with:
+          allowUpdates: true
+          draft: false
+          prerelease: false
+          name: ${{ steps.version.outputs.tag }}
+          tag: ${{ steps.version.outputs.tag }}
+          artifacts: './module.zip, ./module.json'
+          token: ${{ secrets.GITHUB_TOKEN }}
+          body: |
+            **Installation:** Use the following manifest URL in Foundry VTT:
+
+            https://github.com/${{ github.repository }}/releases/latest/download/module.json
+
+            Or download `module.zip` and extract it into your Foundry modules directory.
