@@ -5,7 +5,7 @@ FoundryVTT module (D&D 5e) that automates active effects via chat commands.
 ## Dev Commands
 
 ```bash
-make lint          # Run eslint on src/ and tests/ (warnings expected, see eslint.config.js)
+make lint          # Run eslint on src/ and tests/ (see eslint.config.js)
 npm test           # Run the Vitest suite
 make coverage      # Run Vitest with coverage
 make check         # lint + tests
