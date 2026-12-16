@@ -352,7 +352,6 @@ describe("handleResolvedSaveRequest", () => {
     });
 
     it("decrements pending counter and fires trigger when it reaches 0", async () => {
-        const trigger = vi.fn();
 
         // Prime the internal pendingTriggers via handleTurnStartEffects with
         // a searing smite + regenerate setup. We mock Date.now for a stable timestamp.
@@ -483,42 +482,42 @@ describe("handleTurnStartEffects", () => {
     });
 
     it("applies Heroism temp HP at turn start", async () => {
-        const { c, a } = setup({ heroismTempHP: "1d4" });
+        const { a } = setup({ heroismTempHP: "1d4" });
         setRollTotal(7);
         await handleTurnStartEffects(game.combat);
         expect(a.applyTempHP).toHaveBeenCalledWith(7);
     });
 
     it("applies Lacerated damage and flushes", async () => {
-        const { c, a } = setup({ lacerated: "1d6" });
+        const { a } = setup({ lacerated: "1d6" });
         setRollTotal(9);
         await handleTurnStartEffects(game.combat);
         expect(a.applyDamage).toHaveBeenCalledWith(9);
     });
 
     it("applies Gashed damage and flushes", async () => {
-        const { c, a } = setup({ gashed: "1d8" });
+        const { a } = setup({ gashed: "1d8" });
         setRollTotal(6);
         await handleTurnStartEffects(game.combat);
         expect(a.applyDamage).toHaveBeenCalledWith(6);
     });
 
     it("applies Ensnaring Strike damage and flushes", async () => {
-        const { c, a } = setup({ estrike: "2d6" });
+        const { a } = setup({ estrike: "2d6" });
         setRollTotal(11);
         await handleTurnStartEffects(game.combat);
         expect(a.applyDamage).toHaveBeenCalledWith(11);
     });
 
     it("applies Tasha's Caustic Brew damage and flushes", async () => {
-        const { c, a } = setup({ causticbrew: "2d4" });
+        const { a } = setup({ causticbrew: "2d4" });
         setRollTotal(5);
         await handleTurnStartEffects(game.combat);
         expect(a.applyDamage).toHaveBeenCalledWith(5);
     });
 
     it("processes lacerated even when value is 0 (falsy guard fix)", async () => {
-        const { c, a } = setup({ lacerated: 0 });
+        const { a } = setup({ lacerated: 0 });
         setRollTotal(7);
         await handleTurnStartEffects(game.combat);
         // Should still call applyDamage with 0, not skip the handler
@@ -526,7 +525,7 @@ describe("handleTurnStartEffects", () => {
     });
 
     it("applies Regenerate healing and removes Lacerated, flushes net negative", async () => {
-        const { c, a } = setup({ regenerate: "10", lacerated: "1d6" });
+        const { a } = setup({ regenerate: "10", lacerated: "1d6" });
         // Regenerate rolls 10 (heal = -10), Lacerated rolls 8 (damage = +8)
         // But both go through the accumulator: -10 + 8 = -2 net
         // We can only set one roll total, so use a single-effect scenario:
@@ -540,7 +539,7 @@ describe("handleTurnStartEffects", () => {
     });
 
     it("applies dot damage at turn start and flushes", async () => {
-        const { c, a } = setup({ dot: "2d6", dotsave: "dex" });
+        const { a } = setup({ dot: "2d6", dotsave: "dex" });
         setRollTotal(9);
         await handleTurnStartEffects(game.combat);
         expect(a.applyDamage).toHaveBeenCalledWith(9);
@@ -557,7 +556,7 @@ describe("handleTurnStartEffects", () => {
     it("defers Regenerate when saves are pending", async () => {
         const ts = "123450003";
         vi.spyOn(Date, "now").mockReturnValue(Number(ts));
-        const { c, a } = setup({ searingsmite: "1d6", regenerate: "10" });
+        const { a } = setup({ searingsmite: "1d6", regenerate: "10" });
 
         setRollTotal(10);
         await handleTurnStartEffects(game.combat);
@@ -598,7 +597,7 @@ describe("handleTurnEndEffects", () => {
     });
 
     it("requests WIS save for Id Insinuation", async () => {
-        const { c, a } = setup({ idinsinuation: "2d6" });
+        const { a } = setup({ idinsinuation: "2d6" });
         setRollTotal(8);
         await handleTurnEndEffects(game.combat);
         expect(ChatMessage.create).toHaveBeenCalledWith(
@@ -611,7 +610,7 @@ describe("handleTurnEndEffects", () => {
     });
 
     it("applies Melf's Acid Arrow damage, removes effect, and flushes", async () => {
-        const { c, a } = setup({ acidarrow: "2d4" });
+        const { a } = setup({ acidarrow: "2d4" });
         setRollTotal(7);
         await handleTurnEndEffects(game.combat);
         expect(a.applyDamage).toHaveBeenCalledWith(7);
@@ -619,7 +618,7 @@ describe("handleTurnEndEffects", () => {
     });
 
     it("applies Vitriolic Sphere damage, removes effect, and flushes", async () => {
-        const { c, a } = setup({ vsphere: "5d4" });
+        const { a } = setup({ vsphere: "5d4" });
         setRollTotal(12);
         await handleTurnEndEffects(game.combat);
         expect(a.applyDamage).toHaveBeenCalledWith(12);
@@ -627,7 +626,7 @@ describe("handleTurnEndEffects", () => {
     });
 
     it("requests CON save for Lacerated (no damage formula)", async () => {
-        const { c } = setup({ lacerated: "1" });
+        setup({ lacerated: "1" });
         await handleTurnEndEffects(game.combat);
         expect(ChatMessage.create).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -638,7 +637,7 @@ describe("handleTurnEndEffects", () => {
     });
 
     it("requests CON save for Lacerated even when value is 0 (falsy guard fix)", async () => {
-        const { c } = setup({ lacerated: 0 });
+        setup({ lacerated: 0 });
         await handleTurnEndEffects(game.combat);
         expect(ChatMessage.create).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -648,7 +647,7 @@ describe("handleTurnEndEffects", () => {
     });
 
     it("requests CHA save for Greater Malison", async () => {
-        const { c } = setup({ greaterMalison: "1" });
+        setup({ greaterMalison: "1" });
         await handleTurnEndEffects(game.combat);
         expect(ChatMessage.create).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -658,7 +657,7 @@ describe("handleTurnEndEffects", () => {
     });
 
     it("requests WIS save for Confusion (end of turn)", async () => {
-        const { c } = setup({ confusion: "1" });
+        setup({ confusion: "1" });
         await handleTurnEndEffects(game.combat);
         expect(ChatMessage.create).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -668,7 +667,7 @@ describe("handleTurnEndEffects", () => {
     });
 
     it("requests the configured save at turn end for the dot effect", async () => {
-        const { c } = setup({ dot: "2d6", dotsave: "dex" });
+        setup({ dot: "2d6", dotsave: "dex" });
         await handleTurnEndEffects(game.combat);
         expect(ChatMessage.create).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -679,7 +678,7 @@ describe("handleTurnEndEffects", () => {
     });
 
     it("requests a CON save at turn end for the dot effect when dotsave is missing", async () => {
-        const { c } = setup({ dot: "2d6" });
+        setup({ dot: "2d6" });
         await handleTurnEndEffects(game.combat);
         expect(ChatMessage.create).toHaveBeenCalledWith(
             expect.objectContaining({

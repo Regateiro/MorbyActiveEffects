@@ -5,7 +5,7 @@ RELEASE_TAG := v$(MODULE_VERSION)
 .PHONY: compress install lint test test-watch coverage check release
 
 lint:
-	npx eslint src/ tests/ --config .eslintrc.json
+	npm run lint
 
 test:
 	npx vitest run
