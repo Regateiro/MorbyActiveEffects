@@ -433,6 +433,34 @@ describe("handleCommand", () => {
         expect(removeEffect).toHaveBeenCalledWith(token.actor, "Bless");
     });
 
+    it("continues clearing remaining tokens when removing from one fails", async () => {
+        const token1 = targetToken("t1");
+        const token2 = targetToken("t2");
+        targetedTokens["t1"] = token1;
+        targetedTokens["t2"] = token2;
+        removeEffect.mockRejectedValueOnce(new Error("no permission"));
+
+        await handleCommand({}, "clear bless", {});
+
+        expect(removeEffect).toHaveBeenCalledTimes(2);
+        expect(removeEffect).toHaveBeenLastCalledWith(token2.actor, "Bless");
+        expect(console.error).toHaveBeenCalled();
+    });
+
+    it("skips tokens the user does not own when clearing", async () => {
+        const owned = targetToken("t1");
+        const foreign = targetToken("t2");
+        owned.actor.isOwner = true;
+        foreign.actor.isOwner = false;
+        targetedTokens["t1"] = owned;
+        targetedTokens["t2"] = foreign;
+
+        await handleCommand({}, "clear bless", {});
+
+        expect(removeEffect).toHaveBeenCalledTimes(1);
+        expect(removeEffect).toHaveBeenCalledWith(owned.actor, "Bless");
+    });
+
     it("warns when no tokens are targeted", async () => {
         await handleCommand({}, "bless", {});
 

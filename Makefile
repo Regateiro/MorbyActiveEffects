@@ -2,7 +2,7 @@ INSTALL_PATH=~/.local/share/FoundryVTT/Data/modules/morby-active-effects
 MODULE_VERSION := $(shell python3 -c "import json; print(json.load(open('src/module.json'))['version'])")
 RELEASE_TAG := v$(MODULE_VERSION)
 
-.PHONY: compress install lint test test-watch coverage check release
+.PHONY: compress install lint test test-watch coverage check clean release
 
 lint:
 	npm run lint
@@ -17,6 +17,9 @@ coverage:
 	npx vitest run --coverage
 
 check: lint test
+
+clean:
+	rm -f module.zip
 
 compress:
 	cd src/ && zip -r module.zip * && mv module.zip ../

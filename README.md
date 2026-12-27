@@ -71,7 +71,7 @@ However, upon executing a command, a chat message will also appear which indicat
 
 ### Clearing Effects
 
-To clear effects applied by the Morby Active Effects module, you can just delete the effect from the token using the character sheet, or by using the clear command while targeting the desired token as follows: `/mae clear <effect name>`.
+To clear effects applied by the Morby Active Effects module, you can just delete the effect from the token using the character sheet, or by using the clear command while targeting the desired token as follows: `/mae clear <effect name>`. The clear command skips tokens you do not own and continues clearing the remaining targets if removing an effect from one token fails.
 
 ## Targeting Tokens
 
@@ -82,7 +82,21 @@ multiple tokens with the same controls or with any targeting module you use.
 The module listens to Foundry's `targetToken` hook, so any module that updates
 native token targeting is compatible. [Smart Target](https://foundryvtt.com/packages/smarttarget)
 is recommended if you like alt-click/sticky targeting — it makes targeting easier,
-but it is no longer a required dependency.
+but it is no longer a required dependency. Tracked targets are cleared when the
+scene changes, so commands cannot act on tokens from a previous scene.
+
+### Turn Processing
+
+Start-of-turn and end-of-turn effects are processed only by the active GM
+(`game.users.activeGM`). When multiple GM clients are connected, the other GMs do
+not apply duplicate damage, healing, rolls, or effect updates.
+
+## Requirements
+
+- Foundry VTT 10.303+
+- dnd5e or Sieg5e system 2.4.4+ (manifest verified against 2.4.41)
+- `_chatcommands` and `ATL` modules
+- [Smart Target](https://foundryvtt.com/packages/smarttarget) is optional and recommended for targeting UX; native Foundry targeting is used by the module
 
 ## Development
 
@@ -91,9 +105,10 @@ The module source lives in `src/`. Install the dev dependencies and run the chec
 ```bash
 npm ci               # install dev dependencies (Vitest, ESLint, coverage)
 npm test             # run the Vitest suite
-npm run lint         # lint src/
+npm run lint         # lint src/ and tests/
 npm run test:coverage
 make check           # lint + tests
+make clean           # remove module.zip
 ```
 
 To build and install the module locally:

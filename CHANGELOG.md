@@ -6,6 +6,23 @@ changes, tests and CI, see [DEV_CHANGELOG.md](DEV_CHANGELOG.md).
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/),
 and the project follows semantic versioning for the module manifest.
 
+## [0.7.1] - 2026-12-27
+
+### Fixes
+
+- **Turn effects now run once per turn when multiple GMs are connected.** Only
+  one GM applies turn-start and turn-end effects, so players and GMs no longer
+  see duplicated damage, healing, rolls or chat messages.
+- Using `/mae clear` leaves targeted tokens you do not own untouched. If clearing
+  an effect from one token fails, the remaining targeted tokens are still
+  cleared.
+- Switching scenes clears previously targeted tokens, so `/mae` commands cannot
+  affect tokens from the scene you left.
+
+### Compatibility
+
+- Verified compatibility with dnd5e/Sieg5e 2.4.41.
+
 ## [0.7.0] - 2026-12-13
 
 ### What's new
@@ -21,8 +38,7 @@ and the project follows semantic versioning for the module manifest.
 ### Fixes
 
 - Initiative bonuses no longer disappear when Dynamic Active Effects is
-  installed. DAE treats the system's initiative-bonus field as a number, so the
-  dice bonus is now applied when the roll is made instead.
+  installed. The bonus die is now included when the initiative roll is made.
 - Turn effects now reach the right creature for unlinked tokens when the GM is
   viewing a different scene.
 - Guidance's description now says "ability checks". Its bonus also applies to
@@ -37,45 +53,53 @@ and the project follows semantic versioning for the module manifest.
 
 ### Changed
 
-- Removed the hard dependency on `active-effect-manager-lib`; effects now use
-  Foundry's built-in effect system.
-- Removed the hard dependency on `smarttarget`. Smart Target remains compatible
-  and recommended for alt-click/sticky targeting, but it is no longer required.
-- Removed the unused `bettercombatdamage` dependency. Damage is applied through
+- The module no longer requires the Active Effect Manager library; effects now
+  use Foundry's built-in effect system.
+- The module no longer requires Smart Target. Smart Target remains compatible
+  and recommended for alt-click/sticky targeting.
+- The module no longer requires Better Combat Damage. Damage is applied through
   the game system.
-- Effects keep the same names, changes, and durations, so existing actors and
-  macros continue to work.
+- Existing effects keep the same names, changes and durations, so existing
+  actors and macros continue to work.
 
 ### Notes
 
-- As before, a player can only create/remove effects on actors they own. The chat
-  Apply Effect button lets each player apply an effect to their own token.
+- As before, players can only create or remove effects on actors they own. The
+  chat Apply Effect button lets each player apply an effect to their own token.
 
 ## [0.5.10] - 2026-12-05
 
 ### Fixed
 
-- Burning effect now applies **Burning** from its chat button instead of Acid.
-- The Apply Effect button now forwards the save ability chosen for generic Damage
-  Over Time (`/mae dot 2d6 dex` keeps `dex` instead of falling back to CON).
-- Aid no longer applies `NaN` healing when used without a value; it defaults to 5
-  and ignores non-numeric input.
-- Applying an effect to a creature that no longer exists no longer throws.
-- Turn effects only run when the combat turn or round actually changes, avoiding
-  duplicate processing on unrelated combat updates.
-- Deleting a save request that another client already removed no longer throws.
-- HTML is escaped in chat messages and buttons to prevent token-name/value injection.
-- Autocomplete no longer throws for effects that lack help text (e.g. `/mae bless `).
-- Unknown commands no longer match built-in object names such as `constructor`.
-- The generic `dot` effect now defaults its damage to `0` instead of `null`, matching its help text.
+- The Burning effect's chat button now applies **Burning** instead of Acid.
+- The Apply Effect button keeps the save ability chosen for generic Damage Over
+  Time. For example, `/mae dot 2d6 dex` uses Dexterity instead of falling back
+  to Constitution.
+- Aid no longer heals an invalid amount. Omitting the value or entering a
+  non-numeric value uses the default 5 instead.
+- Applying an effect to a creature that has already been deleted no longer
+  causes an error.
+- Turn effects only run when the combat turn or round actually changes, so
+  unrelated combat updates do not repeat them.
+- Using a save request after another client has already removed it no longer
+  causes an error.
+- Token names and values containing special characters are displayed safely in
+  chat messages and buttons.
+- Command autocomplete works for effects that have no help text.
+- Unknown `/mae` commands show a warning instead of accidentally being treated
+  as another command.
+- The generic damage-over-time command now defaults its damage to 0 when no
+  damage value is given, matching its help text.
 
 ### Changed
 
-- Repeated whitespace in `/mae` commands is normalized.
-- Unknown effects, missing targets, and incomplete `clear` commands now show a warning.
-- A failure applying an effect to one token no longer aborts the remaining targets.
-- Fixed grammar/typos in several chat messages and the manifest description.
+- Repeated whitespace in `/mae` commands is ignored.
+- Unknown effects, missing targets and incomplete clear commands now show a
+  warning.
+- A failure applying an effect to one token no longer stops the remaining
+  targeted tokens from being processed.
+- Corrected grammar and wording in chat messages and the module description.
 
 ## [0.5.9] and earlier
 
-See the repository git history and release tags.
+See the previous releases for changes from 0.5.9 and earlier.

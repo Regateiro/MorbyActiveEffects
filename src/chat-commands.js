@@ -76,7 +76,14 @@ export async function handleCommand(_chat, parameters, _messageData) {
         if (hasEffect(args[1])) {
             const effectInfo = EFFECTS[args[1]];
             for (const token of Object.values(targetedTokens)) {
-                await removeEffect(token.actor, effectInfo.name);
+                // Skip tokens the user cannot modify; a failure on one token
+                // must not abort clearing the remaining targets.
+                if (token.actor?.isOwner === false) continue;
+                try {
+                    await removeEffect(token.actor, effectInfo.name);
+                } catch (err) {
+                    console.error(`Morby Active Effects | failed to clear ${effectInfo.name} from token ${token.id}`, err);
+                };
             };
             if (targetCount === 0) notify("No tokens are targeted; nothing was cleared.");
         } else if (args[1]) {

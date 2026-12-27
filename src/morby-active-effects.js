@@ -6,6 +6,14 @@ import { applyDamage, getCombatant, handleResolvedSaveRequest, handleTurnEndEffe
 export const targetedTokens = {};
 
 /**
+ * Clear the tracked targets. Called when the canvas changes so tokens left
+ * over from a previous scene cannot be targeted by later commands.
+ */
+export function clearTargetedTokens() {
+    for (const key of Object.keys(targetedTokens)) delete targetedTokens[key];
+}
+
+/**
  * Append the module's initiative bonus to the initiative formula at roll time.
  *
  * The bonus is stored in `flags.mae.initBonus` rather than
@@ -121,7 +129,7 @@ Hooks.on("chatCommandsReady", commands => {
  * Both accumulate damage in a per-combatant map that is flushed at the end of each phase.
  */
 Hooks.on("updateCombat", (combat, changed) => {
-    if(!game.user.isGM) return;
+    if (game.user !== game.users.activeGM) return;
     // Combat documents also update when combatants change (initiative, defeated,
     // etc.). Only process effects when the turn or round actually advances.
     if (!isTurnChange(changed)) return;
@@ -132,9 +140,13 @@ Hooks.on("updateCombat", (combat, changed) => {
 
 /** Combat teardown — clear any pending deferred triggers (e.g. Regenerate) and reset the damage accumulator */
 Hooks.on("deleteCombat", () => {
-    if (!game.user.isGM) return;
+    if (game.user !== game.users.activeGM) return;
     resetCombatState();
 });
+
+/** Scene changes invalidate the tracked targets from the previous scene */
+Hooks.on("canvasReady", () => clearTargetedTokens());
+Hooks.on("canvasTearDown", () => clearTargetedTokens());
 
 /** Track which tokens the current user has targeted */
 Hooks.on("targetToken", (user, token, targeted) => {

@@ -60,23 +60,27 @@ globalThis.Hooks = {
 };
 
 /** Mock game object — reset per test via beforeEach */
-const freshGame = () => ({
-    user: { isGM: true, _id: "test-gm" },
-    modules: {
-        get: vi.fn().mockReturnValue(null),
-    },
-    combat: null,
-    scenes: [],
-    time: { worldTime: 0 },
-    actors: {
-        tokens: {},
-        filter: vi.fn().mockReturnValue([]),
-        get: vi.fn(),
-    },
-    messages: {
-        get: vi.fn().mockReturnValue({ delete: vi.fn() }),
-    },
-});
+const freshGame = () => {
+    const user = { isGM: true, _id: "test-gm" };
+    return {
+        user,
+        users: { activeGM: user },
+        modules: {
+            get: vi.fn().mockReturnValue(null),
+        },
+        combat: null,
+        scenes: [],
+        time: { worldTime: 0 },
+        actors: {
+            tokens: {},
+            filter: vi.fn().mockReturnValue([]),
+            get: vi.fn(),
+        },
+        messages: {
+            get: vi.fn().mockReturnValue({ delete: vi.fn() }),
+        },
+    };
+};
 
 globalThis.game = Object.defineProperties(freshGame(), {
     userId: { get() { return this.user._id; }, configurable: true },

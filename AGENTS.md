@@ -7,8 +7,10 @@ FoundryVTT module (D&D 5e) that automates active effects via chat commands.
 ```bash
 make lint          # Run eslint on src/ and tests/ (see eslint.config.js)
 npm test           # Run the Vitest suite
+make test          # Run the Vitest suite through Make
 make coverage      # Run Vitest with coverage
 make check         # lint + tests
+make clean         # Remove module.zip
 make compress      # Build module.zip from src/
 make install      # Install to ~/.local/share/FoundryVTT/Data/modules/
 make release       # Tag the current commit from src/module.json and push it (CI publishes the release)
@@ -19,7 +21,7 @@ make release       # Tag the current commit from src/module.json and push it (CI
 - Entry point: `src/morby-active-effects.js`
 - Dependencies: _chatcommands, ATL
 - Optional/recommended: Smart Target (targeting UX only; native targeting is used in code)
-- System: dnd5e >= 2.4.4
+- System: dnd5e >= 2.4.4 (manifest verified 2.4.41)
 - FoundryVTT: >= 10.303
 - No external key expansion for attack/damage bonuses: canonical dnd5e keys
   (`system.bonuses.*`) are written directly as ActiveEffect changes. Initiative
@@ -48,7 +50,10 @@ Hooks.on("chatCommandsReady")
             ├── handleAutoComplete: O(N) with Set dedup, supports "clear" sub-command
             └── handleCommand:
                  ├── /mae <effect> [value] → applyEffectToAllTargets + ChatMessage
-                 └── /mae clear <effect> → removeEffect(token.actor, name) per target
+                 └── /mae clear <effect> → for each target:
+                      ├── skip when token.actor?.isOwner === false
+                      ├── try/catch removeEffect(token.actor, name)
+                      └── continue clearing remaining targets if one fails
 ```
 
 ### 3. Effect Application (`chat-commands.js`)
@@ -69,7 +74,7 @@ applyEffectToAllTargets(effectId, value)
 
 ### 4. Per-Turn Processing (`effects.js`)
 ```
-Hooks.on("updateCombat") — GM only
+Hooks.on("updateCombat") — active GM only (game.user === game.users.activeGM)
   └── handleTurnEndEffects(combat.previous)
        ├── Guard: combat.previous null? (round 1) → return
        ├── Init per-combatant accumulator: damageByCombatant[combatant._id] = 0
@@ -163,6 +168,8 @@ handleResolvedSaveRequest(timestamp):
 ### 7. Target Tracking & Initiative
 ```
 Hooks.on("targetToken") → targetedTokens[token.id] = token (add/remove)
+Hooks.on("canvasReady") / Hooks.on("canvasTearDown") → clearTargetedTokens()
+  (scene changes cannot reuse stale targets from the previous scene)
 
 Gift of Alacrity / Initiative Bonus → ActiveEffect change on
   flags.mae.initBonus (ADD, value "+1d8").
@@ -219,8 +226,14 @@ EFFECTS: auto-generated from _EFFECT_INFO.commands field
 resetCombatState() — exported from effects.js
   ├── Clears pendingTriggers
   └── Clears damageByCombatant
-  Called from: Hooks.on("deleteCombat") — GM only
+  Called from: Hooks.on("deleteCombat") — active GM only
 ```
+
+### Multi-GM Safety
+
+Both `updateCombat` and `deleteCombat` check `game.user === game.users.activeGM`
+so multiple connected GM-role clients do not process turn effects twice.
+Canvas target state is cleared on `canvasReady` and `canvasTearDown`.
 
 ### Error Handling
 

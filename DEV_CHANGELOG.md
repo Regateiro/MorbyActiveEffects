@@ -4,6 +4,26 @@ Technical notes for maintainers. Player- and GM-facing notes live in
 [CHANGELOG.md](CHANGELOG.md). Older technical history is available in the git
 log and release tags.
 
+## [0.7.1] - 2026-12-27
+
+### Fixed
+
+- `updateCombat` and `deleteCombat` hooks are gated on
+  `game.user === game.users.activeGM` rather than `game.user.isGM`, so multiple
+  GM-role clients do not process the same turn twice.
+- `/mae clear` skips unowned actors and wraps per-token removal in `try/catch`,
+  continuing with remaining targets.
+- `clearTargetedTokens()` clears tracked targets on `canvasReady` and
+  `canvasTearDown`.
+- dnd5e relationship verified version bumped to 2.4.41.
+
+### Tests
+
+- Added entry-module tests for active-GM hook gating and scene target clearing;
+  clear-path ownership/error tests added. Test suite is now 161 tests across 6
+  files.
+- Added a Makefile `clean` target removing `module.zip`.
+
 ## [0.7.0] - 2026-12-13
 
 ### Changed
